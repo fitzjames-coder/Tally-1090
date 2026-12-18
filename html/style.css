@@ -1071,3 +1071,24 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
   right: calc( calc( 4px * var(--SCALE)) + var(--TALLY_LIST_W, 0px)) !important; }
 .layer-switcher.shown .panel { height: auto; max-height: calc(100vh - var(--TALLY_SIDE_H, 0px) - 24px); }
 
+
+/* TALLY 1090 build 3c: plane list and details panel float on the map as cards */
+#sidebar_container { margin: 8px 8px 8px 0; height: calc(100% - 16px) !important; box-sizing: border-box;
+  border: 1px solid #F09A1F; border-radius: 12px; overflow: hidden; }
+#selected_infoblock { left: 8px; bottom: 8px; box-sizing: border-box;
+  border: 1px solid #F09A1F; border-radius: 12px; }
+#selected_infoblock[style*="height: 100%"] { height: calc(100% - 16px) !important; }
+/* the bar now carries the logo and the counts, so the list top is tidied */
+#tally_brand { display: none; }
+#sidebar_canvas table:has(#dump1090_total_ac) { display: none; }
+/* 3c: keep the list's resize handle clear of the Search tabs */
+#sidebar_canvas { padding-top: calc(34px * var(--SCALE)); }
+/* 3c: when the details card is open, the top bar centres in the map space beside it */
+#tally_topbar { left: calc(50% + var(--TALLY_INFO_W, 0px) / 2); }
+#tally_tb_show { left: calc(50% + var(--TALLY_INFO_W, 0px) / 2); }
+@container (max-width: 900px) {
+  #tally_topbar, #tally_tb_show { left: calc(8px + var(--TALLY_INFO_W, 0px)); }
+}
+/* 3c: short labels whenever the full bar would not fit beside the cards */
+#tally_topbar.tally_tb_compact .tb_w { display: none; }
+#tally_topbar.tally_tb_compact .tb_s { display: inline; }
