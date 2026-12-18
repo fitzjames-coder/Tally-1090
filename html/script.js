@@ -3598,6 +3598,27 @@ function refreshSelected() {
         let chip = document.getElementById('tally_sel_cat');
         if (chip && chip.textContent !== tc[2]) chip.textContent = tc[2];
     }
+    // TALLY 1090 4b: FLIGHT OP line under the callsign, hidden when there is no airline code
+    // tap the line to see the raw source (amber); a newly selected plane starts on the converted name
+    let tallyOp = tallyFlightOp(selected);
+    let tallyOpRow = document.getElementById('tally_sel_op_row');
+    if (tallyOpRow) {
+        if (tallyOpRow.dataset.hex !== selected.icao) {
+            tallyOpRow.dataset.hex = selected.icao;
+            tallyOpRow.classList.remove('tally_op_raw');
+        }
+        if (!tallyOpRow.dataset.wired) {
+            tallyOpRow.dataset.wired = '1';
+            tallyOpRow.addEventListener('click', function () {
+                tallyOpRow.classList.toggle('tally_op_raw');
+                if (SelectedPlane) refreshSelected();
+            });
+        }
+        tallyOpRow.style.display = tallyOp ? '' : 'none';
+        let shown = tallyOpRow.classList.contains('tally_op_raw') ? tallyFlightOpRaw(selected) : tallyOp;
+        let tallyOpText = document.getElementById('tally_sel_op');
+        if (shown && tallyOpText.textContent !== shown) tallyOpText.textContent = shown;
+    }
 
     if (showTrace) {
         if (selected.position_time) {
@@ -4048,12 +4069,8 @@ function refreshHighlighted() {
         jQuery('#highlighted_registration').text("n/a");
     }
 
-    let highlightedOperator = highlighted.getAirline();
-    if (highlightedOperator) {
-        jQuery('#highlighted_airline').text(highlightedOperator.n || 'n/a');
-    } else {
-        jQuery('#highlighted_airline').text('n/a');
-    }
+    // TALLY 1090 build 4b: same flight operator name as the details card
+    jQuery('#highlighted_airline').text(tallyFlightOp(highlighted) || 'n/a');
 
     jQuery('#highlighted_speed').text(format_speed_long(highlighted.gs, DisplayUnits));
     // TALLY 1090: the flight operator line only shows when there is a name
@@ -9428,6 +9445,34 @@ function tallyCargoSet() {
     let extra = (typeof TALLY_CARGO_FROM_BOOK !== 'undefined') ? TALLY_CARGO_FROM_BOOK : [];
     tallyCargoOps = new Set(TALLY_CARGO_CURATED.concat(extra));
     return tallyCargoOps;
+}
+// TALLY 1090 build 4b: flight operator name from the TALLY airline book (the ladder).
+// tally-airlines.js is written on TALLY STATION at copy time by the ladder itself
+// (records/tally_airlines/airlines.py); this face never reimplements it.
+// Labelled FLIGHT OP: the callsign names the flight, not the airframe.
+// Order: book, then tar1090's own operator list, then the bare code (an identified
+// airline whose name is missing is still an airline, never UNKNOWN). No code, no line.
+function tallyOpCode(plane) {
+    let m = (plane.flight || '').trim().toUpperCase().match(/^([A-Z]{3})\d/);
+    return m ? m[1] : null;
+}
+// the raw view behind a tap: the broadcast code plus tar1090's own name for it
+function tallyFlightOpRaw(plane) {
+    let code = tallyOpCode(plane);
+    if (!code) return null;
+    let op = plane.getAirline ? plane.getAirline() : null;
+    return code + ' \u00b7 ' + ((op && op.n) ? op.n : 'from ' + (plane.flight || '').trim().toUpperCase());
+}
+function tallyFlightOp(plane) {
+    let code = tallyOpCode(plane);
+    if (!code) return null;
+    let book = (typeof TALLY_AIRLINES !== 'undefined') ? TALLY_AIRLINES : null;
+    // military callsigns often reuse airline codes (ICE01 is not Icelandair), so the
+    // book is skipped for them and only tar1090's country-checked match is used
+    if (book && book[code] && !plane.tallyDbMil) return book[code];
+    let op = plane.getAirline ? plane.getAirline() : null;
+    if (op && op.n) return String(op.n).toUpperCase();
+    return code;
 }
 function tallyClassify(plane) {
     if (!plane.icao || plane.icao[0] === '~') return 'UNRESOLVED';
