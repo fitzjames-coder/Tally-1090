@@ -9329,7 +9329,12 @@ initialize();
         let list = document.getElementById('sidebar_container');
         let map = document.getElementById('map_container');
         if (!list || !map) return;
-        let w = (map.offsetWidth > 0) ? list.offsetWidth : 0;
+        let w = 0;
+        if (map.offsetWidth > 0 && list.offsetWidth > 0) {
+            // 3c: the list card sits in from the edge, so its margins count too
+            let cs = getComputedStyle(list);
+            w = list.offsetWidth + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
+        }
         document.documentElement.style.setProperty('--TALLY_LIST_W', w + 'px');
     }
     function start() {
@@ -9452,6 +9457,7 @@ function tallyCategoryCounts() {
         let dataNow = (typeof now !== 'undefined') ? now : 0;
         if (dataNow !== lastNow) { lastNow = dataNow; if (dataNow) lastChange = Date.now(); }
         live.classList.toggle('on', lastChange > 0 && (Date.now() - lastChange) < 10000);
+        tallyFitBar();
     }
     function setHidden(hidden) {
         document.body.classList.toggle('tally_tb_hidden', hidden);
@@ -9491,3 +9497,40 @@ function tallyCategoryCounts() {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
 })();
+
+// TALLY 1090 build 3c: tells the stylesheet how much room the open details card
+// takes on the left, so the top bar never covers it.
+(function () {
+    function infoWidth() {
+        let info = document.getElementById('selected_infoblock');
+        if (!info) return;
+        let open = info.offsetWidth > 0 && getComputedStyle(info).display !== 'none';
+        let r = info.getBoundingClientRect();
+        // only when the card reaches the top of the map (on small screens it sits at the bottom)
+        let w = (open && r.top < 60) ? (r.right + 8) : 0;
+        document.documentElement.style.setProperty('--TALLY_INFO_W', w + 'px');
+    }
+    function start() {
+        let info = document.getElementById('selected_infoblock');
+        if (!info) return;
+        if (window.ResizeObserver) new ResizeObserver(infoWidth).observe(info);
+        if (window.MutationObserver) new MutationObserver(infoWidth).observe(info, {attributes: true, attributeFilter: ['style', 'class']});
+        window.addEventListener('resize', infoWidth);
+        infoWidth();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+
+// TALLY 1090 build 3c: if the full-word bar would run into the button column,
+// switch it to the short labels.
+function tallyFitBar() {
+    let bar = document.getElementById('tally_topbar');
+    let side = document.getElementById('header_side');
+    if (!bar || !side || bar.offsetWidth === 0) return;
+    bar.classList.remove('tally_tb_compact');
+    let b = bar.getBoundingClientRect();
+    let limit = side.getBoundingClientRect().left - 8;
+    if (b.right > limit) bar.classList.add('tally_tb_compact');
+}
+window.addEventListener('resize', function () { if (typeof tallyFitBar === 'function') tallyFitBar(); });
