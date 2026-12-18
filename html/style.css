@@ -1176,7 +1176,7 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
 #selected_infoblock { z-index: 3; }
 
 /* ---- TALLY 1090 build 4b: FLIGHT OP line on the details card ---- */
-#selected_infoblock .tally_sel_op { display: flex; align-items: baseline; gap: 8px; margin-top: 2px;
+#selected_infoblock .tally_sel_op { display: flex; align-items: center; gap: 8px; margin-top: 2px;
   font-size: calc(12px * var(--SCALE)); color: rgba(245, 232, 216, 0.85); letter-spacing: 0.04em; }
 #selected_infoblock .tally_op_k { font: 600 calc(9.5px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   letter-spacing: 0.12em; color: rgba(240, 154, 31, 0.85); white-space: nowrap; }
@@ -1184,3 +1184,10 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
 #selected_airline_row { display: none !important; }
 #selected_infoblock .tally_sel_op { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #selected_infoblock .tally_sel_op.tally_op_raw #tally_sel_op { color: #F09A1F; }
+
+/* ---- TALLY 1090 build 4c: airline logo plate beside FLIGHT OP ---- */
+#selected_infoblock .tally_op_txt { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
+#selected_infoblock .tally_op_logo { flex: none; width: calc(63px * var(--SCALE)); height: calc(30px * var(--SCALE));
+  padding: 3px 4px; box-sizing: border-box; background: #F5E8D8; border-radius: 5px;
+  border: 1px solid rgba(240, 154, 31, 0.55); display: flex; align-items: center; justify-content: center; }
+#selected_infoblock .tally_op_logo img { max-width: 100%; max-height: 100%; display: block; }

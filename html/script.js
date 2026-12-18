@@ -3615,6 +3615,22 @@ function refreshSelected() {
             });
         }
         tallyOpRow.style.display = tallyOp ? '' : 'none';
+        // TALLY 1090 4c: airline logo from TALLY ART's set already on TALLY STATION (/showcase/logos/<code>.png).
+        // It follows the FLIGHT OP label; military flights get none (their codes can collide with airlines).
+        let logoCode = (tallyOp && !selected.tallyDbMil) ? tallyOpCode(selected) : null;
+        let logoBox = document.getElementById('tally_sel_logo');
+        let logoImg = document.getElementById('tally_sel_logo_img');
+        if (logoBox && logoBox.dataset.code !== (logoCode || '')) {
+            logoBox.dataset.code = logoCode || '';
+            logoBox.style.display = 'none';
+            if (logoCode) {
+                logoImg.onload = function () { if (logoBox.dataset.code === logoCode) logoBox.style.display = ''; };
+                logoImg.onerror = function () { logoBox.style.display = 'none'; };
+                logoImg.src = '/showcase/logos/' + logoCode + '.png';
+            } else {
+                logoImg.removeAttribute('src');
+            }
+        }
         let shown = tallyOpRow.classList.contains('tally_op_raw') ? tallyFlightOpRaw(selected) : tallyOp;
         let tallyOpText = document.getElementById('tally_sel_op');
         if (shown && tallyOpText.textContent !== shown) tallyOpText.textContent = shown;
