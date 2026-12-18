@@ -2421,6 +2421,7 @@ PlaneObject.prototype.getAircraftData = function() {
 
             if (data[2]) {
                 this.military = (data[2][0] == '1');
+                this.tallyDbMil = (data[2][0] == '1'); // TALLY 1090 3b: database flag only, as the census uses
                 this.interesting = (data[2][1] == '1');
                 this.pia = (data[2][2] == '1');
                 this.ladd = (data[2][3] == '1');
@@ -2840,6 +2841,7 @@ PlaneObject.prototype.setTypeFlagsReg = function(data) {
     }
     if (data.dbFlags) {
         this.military = data.dbFlags & 1;
+        this.tallyDbMil = !!(data.dbFlags & 1); // TALLY 1090 3b
         this.interesting = data.dbFlags & 2;
         this.pia = data.dbFlags & 4;
         this.ladd = data.dbFlags & 8;
