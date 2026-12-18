@@ -1191,3 +1191,11 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
   padding: 3px 4px; box-sizing: border-box; background: #F5E8D8; border-radius: 5px;
   border: 1px solid rgba(240, 154, 31, 0.55); display: flex; align-items: center; justify-content: center; }
 #selected_infoblock .tally_op_logo img { max-width: 100%; max-height: 100%; display: block; }
+
+/* ---- TALLY 1090 build 4d: numbers row (ALT, SPD, DIST, CLIMB) ---- */
+#selected_infoblock .tally_sel_nums { margin-top: 0; border-top: none; }
+#selected_infoblock .tally_sel_nums .tt_v { white-space: nowrap; }
+#selected_infoblock #tally_sel_climb_tile[data-dir="up"] .tt_v { color: #7FE09B; }
+#selected_infoblock #tally_sel_climb_tile[data-dir="down"] .tt_v { color: #F09A1F; }
+#selected_infoblock .tally_k_unit { letter-spacing: 0.04em; text-transform: lowercase; opacity: 0.8; }
+#selected_infoblock .tally_sel_nums .tt_k { white-space: nowrap; }

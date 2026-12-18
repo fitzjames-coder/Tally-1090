@@ -3882,6 +3882,23 @@ function refreshSelected() {
     jQuery('#selected_category_label').updateText(get_category_label(selected.category));
     jQuery('#selected_sitedist1').updateText(format_distance_long(sitedist, DisplayUnits));
     jQuery('#selected_sitedist2').updateText(format_distance_long(sitedist, DisplayUnits));
+    // TALLY 1090 4d: numbers row on the details card, same values and units tar1090 shows below
+    jQuery('#tally_sel_alt').updateText(format_altitude_long(adjust_baro_alt(selected.altitude), 0, DisplayUnits));
+    jQuery('#tally_sel_spd').updateText(format_speed_long(selected.gs, DisplayUnits));
+    jQuery('#tally_sel_dist').updateText(format_distance_long(sitedist, DisplayUnits));
+    {
+        let vr = selected.vert_rate;
+        let climbTile = document.getElementById('tally_sel_climb_tile');
+        let dir = (vr == null) ? '' : (vr > 192 ? 'up' : (vr < -192 ? 'down' : 'level'));
+        if (climbTile && climbTile.dataset.dir !== dir) {
+            climbTile.dataset.dir = dir;
+            document.getElementById('tally_sel_climb_arrow').textContent = dir === 'up' ? '\u25B2 ' : (dir === 'down' ? '\u25BC ' : '');
+        }
+        // the unit sits in the label so the number fits a phone-width tile
+        let vsUnit = get_unit_label('verticalRate', units_for('verticalRate', DisplayUnits));
+        jQuery('#tally_sel_climb_unit').updateText(vsUnit === 'ft/min' ? 'fpm' : vsUnit);
+        jQuery('#tally_sel_climb').updateText(dir === 'level' ? 'level' : (dir === '' ? 'n/a' : format_vert_rate_brief(Math.abs(vr), DisplayUnits)));
+    }
     jQuery('#selected_rssi1').updateText(selected.rssi != null ? selected.rssi.toFixed(1) : "n/a");
     if (
         ((selected.messages == undefined && selected.receiverCount) || (globeIndex && binCraft))
