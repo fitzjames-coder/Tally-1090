@@ -939,3 +939,31 @@ input{
 #replaySpeedHint{
   grid-area: speedHint;
 }
+
+/* TALLY 1090: name and logo (build 2a) */
+#tally_brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc( 2px * var(--SCALE));
+    background: #243873;
+    border-radius: calc( 8px * var(--SCALE));
+    padding: calc( 4px * var(--SCALE)) calc( 10px * var(--SCALE));
+    margin-bottom: calc( 6px * var(--SCALE));
+}
+#tally_brand img {
+    height: calc( 40px * var(--SCALE));
+    width: auto;
+    display: block;
+}
+#tally_brand .tally_brand_num {
+    color: #E8A33D;
+    font-style: italic;
+    font-weight: 800;
+    font-size: calc( 26px * var(--SCALE));
+    letter-spacing: 0.02em;
+    line-height: 1;
+}
+.tally_credit {
+    opacity: 0.75;
+}
