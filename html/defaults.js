@@ -58,7 +58,7 @@ let range_outline_colored_by_altitude = false;
 let range_outline_dash = null; // null - solid line, [5, 5] - dashed line with 5 pixel lines and spaces in between
 
 // Style controls for the actual range outline (dynamic, by default 24h retention, see readsb options)
-let actual_range_outline_color = '#00596b';
+let actual_range_outline_color = '#7FE09B'; // TALLY ART bright green (build 2d)
 let actual_range_outline_width = 1.7;
 // NOTE: dashed lines cause slowdown when zooming in, not recommended
 let actual_range_outline_dash = null; // null - solid line, [5, 5] - dashed line with 5 pixel lines and spaces in between
