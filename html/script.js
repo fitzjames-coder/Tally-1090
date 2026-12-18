@@ -3587,6 +3587,17 @@ function refreshSelected() {
     refreshPhoto(selected);
 
     jQuery('#selected_callsign').updateText(selected.name);
+    // TALLY 1090 4a: category chip beside the callsign, same colours as the floating card
+    if (typeof tallyClassify === 'function') {
+        let tallyCats = {AIRLINER: ['#F5E8D8', '#0D2049', 'ALN'], GA: ['#5E8F6B', '#F5E8D8', 'GA'], HELICOPTER: ['#F09A1F', '#0D2049', 'HEL'],
+            CARGO: ['#005281', '#F5E8D8', 'CGO'], MILITARY: ['#D24649', '#F5E8D8', 'MIL'], UNRESOLVED: ['#8FA0C4', '#0D2049', 'UNK']};
+        let tc = tallyCats[tallyClassify(selected)];
+        let sb = document.getElementById('selected_infoblock');
+        sb.style.setProperty('--tally-cat', tc[0]);
+        sb.style.setProperty('--tally-cat-ink', tc[1]);
+        let chip = document.getElementById('tally_sel_cat');
+        if (chip && chip.textContent !== tc[2]) chip.textContent = tc[2];
+    }
 
     if (showTrace) {
         if (selected.position_time) {
