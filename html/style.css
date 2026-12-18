@@ -1078,11 +1078,11 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
 #selected_infoblock { left: 8px; bottom: 8px; box-sizing: border-box;
   border: 1px solid #F09A1F; border-radius: 12px; }
 #selected_infoblock[style*="height: 100%"] { height: calc(100% - 16px) !important; }
-/* the bar now carries the logo and the counts, so the list top is tidied */
-#tally_brand { display: none; }
+/* the bar now carries the counts, so the list's counter rows are hidden (the logo stays: ruling 18 Dec 2026) */
 #sidebar_canvas table:has(> tbody > tr > td > #dump1090_total_ac) { display: none; }
 /* 3c: keep the list's resize handle clear of the Search tabs */
-#sidebar_canvas { padding-top: calc(34px * var(--SCALE)); }
+#sidebar_canvas { padding-top: calc(4px * var(--SCALE)); }
+#tally_brand { padding-left: calc(34px * var(--SCALE)); padding-right: calc(34px * var(--SCALE)); box-sizing: border-box; }
 /* 3c: when the details card is open, the top bar centres in the map space beside it */
 #tally_topbar { left: calc(50% + var(--TALLY_INFO_W, 0px) / 2); }
 #tally_tb_show { left: calc(50% + var(--TALLY_INFO_W, 0px) / 2); }
