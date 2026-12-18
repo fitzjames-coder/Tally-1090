@@ -3068,7 +3068,7 @@ function initMap() {
                 let hsl = hexToHSL(obj[key]);
                 hsl[1] *= 0.4;
                 hsl[2] *= 0.3;
-                obj[key] = hslToRgb(hsl, 0.4); // TALLY 1090 3a: rows see-through over the map
+                obj[key] = hslToRgb(hsl);
             }
         }
     }
