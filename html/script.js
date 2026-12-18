@@ -4002,6 +4002,18 @@ function refreshHighlighted() {
     infoBox.css("top", infoBoxTop);
 
     jQuery('#highlighted_callsign').text(highlighted.name);
+    // TALLY 1090: colour stripe on the floating card, in the plane's TALLY ART category colour
+    if (typeof tallyClassify === 'function') {
+        // [stripe and chip colour, chip text colour, chip label]
+        let tallyCats = {AIRLINER: ['#F5E8D8', '#0D2049', 'ALN'], GA: ['#5E8F6B', '#F5E8D8', 'GA'], HELICOPTER: ['#F09A1F', '#0D2049', 'HEL'],
+            CARGO: ['#005281', '#F5E8D8', 'CGO'], MILITARY: ['#D24649', '#F5E8D8', 'MIL'], UNRESOLVED: ['#8FA0C4', '#0D2049', 'UNK']};
+        let tc = tallyCats[tallyClassify(highlighted)];
+        let hb = document.getElementById('highlighted_infoblock');
+        hb.style.setProperty('--tally-cat', tc[0]);
+        hb.style.setProperty('--tally-cat-ink', tc[1]);
+        let chip = document.getElementById('tally_hl_cat');
+        if (chip) chip.textContent = tc[2];
+    }
 
     if (highlighted.icaoType !== null) {
         jQuery('#highlighted_icaotype').text(highlighted.icaoType);
@@ -4033,6 +4045,9 @@ function refreshHighlighted() {
     }
 
     jQuery('#highlighted_speed').text(format_speed_long(highlighted.gs, DisplayUnits));
+    // TALLY 1090: the flight operator line only shows when there is a name
+    let tallyAirline = document.getElementById('highlighted_airline');
+    if (tallyAirline) tallyAirline.parentElement.style.display = (tallyAirline.textContent.trim() === 'n/a') ? 'none' : '';
 
     jQuery("#highlighted_altitude").text(format_altitude_long(adjust_baro_alt(highlighted.altitude), highlighted.vert_rate, DisplayUnits));
 

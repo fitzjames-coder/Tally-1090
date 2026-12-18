@@ -27,54 +27,24 @@
     <!-- BODY_ANCHOR -->
     <div id="layout_container">
 
+      <!-- TALLY 1090: floating card beside a plane (all of tar1090's ids kept, unused ones hidden) -->
       <div id="highlighted_infoblock" style="pointer-events: none">
-        <div class="highlightedTitle infoBlockSection">
-          <div>
-            <span class="identLarge"><span id="highlighted_callsign">n/a</span></span>
-          </div>
-          <div>
-            <span class="identSmall"><span id="highlighted_pf_route"></span></span>
-          </div>
+        <div class="tt_head">
+          <span id="highlighted_callsign" class="tt_cs">n/a</span>
+          <span id="tally_hl_cat" class="tt_cat">UNK</span>
         </div>
-        <div class="infoBlockSection">
-          <div>
-            <div class="infoHeading"><span>Reg.: </span></div>
-            <div class="infoData"><span id="highlighted_registration">n/a</span></div>
-          </div>
-          <div>
-            <div class="infoHeading"><span>Type code: </span></div>
-            <div class="infoData"><span id="highlighted_icaotype">n/a</span></div>
-          </div>
-          <div class="rSpacer">
-          </div>
-          <div>
-            <!-- <div class="infoHeading"><span>Airline: </span></div> -->
-            <div class="infoHeading"><span id="highlighted_airline">n/a</span></div>
-          </div>
-          <div>
-              <div id="routeRowHighlight" class="infoHeading"><span title="Reported flight origin and destination according to adsbdb.com">Route</span>:</div>
-              <div class="infoData"><span id="highlighted_route"></span></div>
-          </div>
-          <div class="rSpacer">
-          </div>
-          <div>
-            <div class="infoHeading"><span>Altitude: </span></div>
-            <div class="infoData"><span id="highlighted_altitude">n/a</span></div>
-          </div>
-          <div>
-            <div class="infoHeading"><span>Speed: </span></div>
-            <div class="infoData"><span id="highlighted_speed">n/a</span></div>
-          </div>
-          <div class="rSpacer">
-          </div>
-          <div>
-            <div class="infoHeading"><span>Source: </span></div>
-            <div class="infoData"><span id="highlighted_source">n/a</span></div>
-          </div>
-          <div>
-            <div class="infoHeading"><span>RSSI: </span></div>
-            <div class="infoData"><span id="highlighted_rssi">n/a</span></div>
-          </div>
+        <div class="tt_op"><span id="highlighted_airline">n/a</span></div>
+        <div class="tt_grid">
+          <div class="tt_tile"><span class="tt_k">REG</span><span id="highlighted_registration" class="tt_v">n/a</span></div>
+          <div class="tt_tile"><span class="tt_k">TYPE</span><span id="highlighted_icaotype" class="tt_v">n/a</span></div>
+          <div class="tt_tile"><span class="tt_k">ALT</span><span id="highlighted_altitude" class="tt_v">n/a</span></div>
+          <div class="tt_tile"><span class="tt_k">SPD</span><span id="highlighted_speed" class="tt_v">n/a</span></div>
+        </div>
+        <div class="tt_hidden">
+          <span id="highlighted_pf_route"></span>
+          <div id="routeRowHighlight"><span id="highlighted_route"></span></div>
+          <span id="highlighted_source"></span>
+          <span id="highlighted_rssi"></span>
         </div>
       </div>
 
