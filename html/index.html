@@ -1,7 +1,7 @@
 ﻿<!DOCTYPE HTML>
 <html>
   <head>
-    <meta name="description" content="tar1090 - ADS-B plane tracking interface">
+    <meta name="description" content="TALLY 1090 - TALLY STATION plane tracking, based on tar1090">
 
     <meta charset="utf-8"/>
     <meta name="mobile-web-app-capable" content="yes">
@@ -17,9 +17,10 @@
     <link rel="stylesheet" href="libs/ol-layerswitcher-4.1.1.css" type="text/css"/>
     <link rel="stylesheet" href="style.css" type="text/css" />
 
-    <link rel="icon" type="image/png" href="images/tar1090-favicon.png">
+    <link rel="icon" type="image/png" href="images/tally-1090-icon.png">
+    <link rel="apple-touch-icon" href="images/tally-1090-icon-192.png">
 
-    <title>tar1090</title>
+    <title>TALLY 1090</title>
   </head>
 
   <body>
@@ -858,6 +859,7 @@
       <div id="sidebar_container" style="display: none; height: 100%;">
         <div id="splitter" class="ui-resizable-handle ui-resizable-w" style="display: none;"></div>
         <div id="sidebar_canvas">
+          <div id="tally_brand"><img src="images/tally-1090-logo.png" alt="TALLY"><span class="tally_brand_num">1090</span></div>
 
           <div id="sidebar-table">
             <table style="width: 100%">
@@ -896,6 +898,7 @@
 
               <tr class="infoblock_heading">
                 <td style="text-align: right" class="infoBlockTitleText">
+                  <span class="tally_credit">TALLY 1090 · based on</span>
                   <span id="webinterface_pre"></span>
                   <span class="link"><a href="https://github.com/wiedehopf/tar1090#tar1090" target="_blank" id="webinterface_link">tar1090</a></span>
                   <span id="webinterface_version"></span>
