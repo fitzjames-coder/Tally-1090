@@ -3068,7 +3068,7 @@ function initMap() {
                 let hsl = hexToHSL(obj[key]);
                 hsl[1] *= 0.4;
                 hsl[2] *= 0.3;
-                obj[key] = hslToRgb(hsl);
+                obj[key] = hslToRgb(hsl, 0.4); // TALLY 1090 3a: rows see-through over the map
             }
         }
     }
@@ -9321,3 +9321,24 @@ globeRateUpdate();
 
 parseURLIcaos();
 initialize();
+
+// TALLY 1090 build 3a: the map runs under the plane list.
+// Tells the stylesheet how wide the list is, so the map canvas can extend beneath it.
+(function () {
+    function tallyListWidth() {
+        let list = document.getElementById('sidebar_container');
+        let map = document.getElementById('map_container');
+        if (!list || !map) return;
+        let w = (map.offsetWidth > 0) ? list.offsetWidth : 0;
+        document.documentElement.style.setProperty('--TALLY_LIST_W', w + 'px');
+    }
+    function start() {
+        let list = document.getElementById('sidebar_container');
+        if (!list) return;
+        if (window.ResizeObserver) new ResizeObserver(tallyListWidth).observe(list);
+        window.addEventListener('resize', tallyListWidth);
+        tallyListWidth();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
