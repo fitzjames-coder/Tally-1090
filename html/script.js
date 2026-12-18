@@ -3082,11 +3082,12 @@ function initMap() {
             jQuery(".layer-switcher .panel").css("background", "var(--BGCOLOR1)");
             jQuery(".layer-switcher .panel").css("border", "4px solid var(--BGCOLOR1)");
             if (state) {
-                root.style.setProperty("--BGCOLOR1", '#313131');
-                root.style.setProperty("--BGCOLOR2", '#242424');
-                root.style.setProperty("--TXTCOLOR1","#BFBFBF");
-                root.style.setProperty("--TXTCOLOR2","#D8D8D8");
-                root.style.setProperty("--TXTCOLOR3","#a8a8a8");
+                // TALLY 1090 colours (build 2b): locked TALLY palette
+                root.style.setProperty("--BGCOLOR1", '#163973');
+                root.style.setProperty("--BGCOLOR2", '#0D2049');
+                root.style.setProperty("--TXTCOLOR1","#F5E8D8");
+                root.style.setProperty("--TXTCOLOR2","#F5E8D8");
+                root.style.setProperty("--TXTCOLOR3","#F5E8D8");
                 //invert the "x" images
                 jQuery(".infoblockCloseBox").css('filter','invert(100%)');
                 jQuery(".infoblockCloseBox").css(' -webkit-filter','invert(100%)');

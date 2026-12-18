@@ -117,20 +117,20 @@ select {
 
 #toggle_sidebar_button.show_sidebar {
     transform: scaleX(-1);
-    background-image: url("images/hide_sidebar.png");
+    background-image: url("images/tally-hide_sidebar.png");
 }
 
 #toggle_sidebar_button.hide_sidebar {
-    background-image: url("images/hide_sidebar.png");
+    background-image: url("images/tally-hide_sidebar.png");
 }
 
 #shrink_sidebar_button {
-    background-image: url("images/hide_sidebar.png");
+    background-image: url("images/tally-hide_sidebar.png");
 }
 
 #expand_sidebar_button {
     transform: scaleX(-1);
-    background-image: url("images/hide_sidebar.png");
+    background-image: url("images/tally-hide_sidebar.png");
 }
 
 
@@ -956,4 +956,57 @@ input{
 }
 .tally_credit {
     opacity: 0.75;
+}
+
+/* TALLY 1090: colours (build 2b) - locked TALLY palette
+   navy #163973, deep navy #0D2049, amber #F09A1F, cream #F5E8D8
+   rule: cream text on navy, navy text on amber */
+:root {
+    --ACCENT: #0D2049;
+}
+.button.inActiveButton,
+.inActiveButton {
+    background-color: #0D2049;
+    color: #F5E8D8;
+}
+.button.activeButton,
+.activeButton {
+    background-color: #F09A1F;
+    color: #0D2049;
+}
+.svgButton {
+    background-color: #0D2049;
+}
+.aircraft_table_header {
+    background-color: #0D2049;
+    color: #F5E8D8;
+}
+.sectionTitle {
+    background: #0D2049;
+    color: #F5E8D8;
+}
+.sidebar_button {
+    background-color: #0D2049;
+}
+.formButton {
+    color: #F5E8D8;
+    background-color: #0D2049;
+    border: 1px solid #F09A1F;
+    border-radius: calc( 2px * var(--SCALE));
+}
+.ui-state-active, .ui-widget-content .ui-state-active, .ui-widget-header .ui-state-active, a.ui-button:active, .ui-button:active, .ui-button.ui-state-active:hover {
+    background: #F09A1F;
+}
+.ui-state-active a, .ui-state-active a:link, .ui-state-active a:visited,
+.ui-tabs .ui-tabs-nav li.ui-tabs-active a {
+    color: #0D2049;
+}
+.ui-widget-content .ui-selectable .ui-selected {
+    border-color: #F09A1F;
+}
+input[type="text"], input[type="search"], input:not([type]) {
+    background-color: #0D2049;
+    color: #F5E8D8;
+    border: 1px solid #F09A1F;
+    border-radius: calc( 2px * var(--SCALE));
 }
