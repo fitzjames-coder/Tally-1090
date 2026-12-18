@@ -1080,7 +1080,7 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
 #selected_infoblock[style*="height: 100%"] { height: calc(100% - 16px) !important; }
 /* the bar now carries the logo and the counts, so the list top is tidied */
 #tally_brand { display: none; }
-#sidebar_canvas table:has(#dump1090_total_ac) { display: none; }
+#sidebar_canvas table:has(> tbody > tr > td > #dump1090_total_ac) { display: none; }
 /* 3c: keep the list's resize handle clear of the Search tabs */
 #sidebar_canvas { padding-top: calc(34px * var(--SCALE)); }
 /* 3c: when the details card is open, the top bar centres in the map space beside it */
