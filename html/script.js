@@ -9496,6 +9496,17 @@ function tallyFlightOpRaw(plane) {
     let op = plane.getAirline ? plane.getAirline() : null;
     return code + ' \u00b7 ' + ((op && op.n) ? op.n : 'from ' + (plane.flight || '').trim().toUpperCase());
 }
+// TALLY 1090 5b: plane colour mode. Altitude (tar1090) by default; tap the TALLY logo on the
+// top bar for TALLY ART category colours. Remembered on each device.
+const TALLY_CAT_HEX = {AIRLINER: '#F5E8D8', GA: '#5E8F6B', HELICOPTER: '#F09A1F', CARGO: '#005281', MILITARY: '#D24649', UNRESOLVED: '#8FA0C4'};
+let tallyCatColours = false;
+try { tallyCatColours = localStorage.getItem('tally_plane_colours') === 'cat'; } catch (e) {}
+function tallySetCatColours(on) {
+    tallyCatColours = !!on;
+    document.body.classList.toggle('tally_cat_colours', tallyCatColours);
+    try { localStorage.setItem('tally_plane_colours', tallyCatColours ? 'cat' : 'alt'); } catch (e) {}
+    if (typeof mapRefresh === 'function') mapRefresh(true);
+}
 function tallyFlightOp(plane) {
     let code = tallyOpCode(plane);
     if (!code) return null;
@@ -9578,6 +9589,9 @@ function tallyCategoryCounts() {
         let saved = null;
         try { saved = localStorage.getItem('tally_topbar_hidden'); } catch (e) {}
         if (saved === '1') document.body.classList.add('tally_tb_hidden');
+        document.body.classList.toggle('tally_cat_colours', tallyCatColours);
+        let logo = document.querySelector('#tally_topbar .tally_tb_logo');
+        if (logo) logo.addEventListener('click', function () { tallySetCatColours(!tallyCatColours); });
         tick();
         setInterval(tick, 1000);
     }
