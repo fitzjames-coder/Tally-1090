@@ -363,3 +363,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# airline logos are never committed: they stay on TALLY STATION only
+showcase/
+logos/
