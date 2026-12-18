@@ -1092,3 +1092,29 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
 /* 3c: short labels whenever the full bar would not fit beside the cards */
 #tally_topbar.tally_tb_compact .tb_w { display: none; }
 #tally_topbar.tally_tb_compact .tb_s { display: inline; }
+
+/* TALLY 1090 build 3d: upright phone or tablet - map on top, plane list as a sheet below */
+@media (orientation: portrait) and (max-width: 900px) {
+  #layout_container { flex-direction: column; }
+  #map_container { flex: 1 1 auto; min-height: 0; }
+  #sidebar_container { order: 2; width: auto !important; height: 46% !important; flex: none;
+    margin: 0 8px 8px 8px; }
+  #splitter { display: none !important; }
+  /* details card stays in the map space, above the sheet */
+  #layout_container:has(#sidebar_container:not([style*="display: none"])) #selected_infoblock {
+    top: calc(84px * var(--SCALE)); bottom: calc(46% + 8px); height: auto !important; }
+}
+/* 3d: on upright and short screens, the lower buttons fold behind one button */
+#tally_fold_btn { display: none; }
+@media (orientation: portrait) and (max-width: 900px), (max-height: 600px) {
+  #tally_fold_btn { display: inline-block; }
+  #tally_fold { display: none; position: absolute; top: var(--TALLY_FOLD_TOP, 0px);
+    right: calc(40px * var(--SCALE)); padding: calc(2px * var(--SCALE)); white-space: nowrap;
+    background: #0D2049; border: 1px solid #F09A1F; border-radius: 10px; }
+  body.tally_fold_open #tally_fold { display: flex; align-items: center; }
+  #tally_fold .buttonSpacer { display: none; }
+}
+/* 3d: last resort for the bar - two rows when even short labels do not fit */
+#tally_topbar.tally_tb_tworow { flex-wrap: wrap; }
+#tally_topbar.tally_tb_tworow .tally_tb_cats { order: 3; flex-basis: 100%; flex-wrap: wrap; gap: 4px; }
+#tally_topbar.tally_tb_tworow #tally_tb_hide { order: 2; margin-left: auto; }
