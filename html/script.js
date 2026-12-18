@@ -9330,7 +9330,9 @@ initialize();
         let map = document.getElementById('map_container');
         if (!list || !map) return;
         let w = 0;
-        if (map.offsetWidth > 0 && list.offsetWidth > 0) {
+        let layout = document.getElementById('layout_container');
+        let stacked = layout && getComputedStyle(layout).flexDirection === 'column';  // 3d: sheet below the map
+        if (!stacked && map.offsetWidth > 0 && list.offsetWidth > 0) {
             // 3c: the list card sits in from the edge, so its margins count too
             let cs = getComputedStyle(list);
             w = list.offsetWidth + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
@@ -9528,9 +9530,39 @@ function tallyFitBar() {
     let bar = document.getElementById('tally_topbar');
     let side = document.getElementById('header_side');
     if (!bar || !side || bar.offsetWidth === 0) return;
-    bar.classList.remove('tally_tb_compact');
-    let b = bar.getBoundingClientRect();
+    bar.classList.remove('tally_tb_compact', 'tally_tb_tworow');
+    bar.style.maxWidth = '';
     let limit = side.getBoundingClientRect().left - 8;
-    if (b.right > limit) bar.classList.add('tally_tb_compact');
+    if (bar.getBoundingClientRect().right > limit) bar.classList.add('tally_tb_compact');
+    if (bar.getBoundingClientRect().right > limit) {
+        bar.classList.add('tally_tb_tworow');
+        bar.style.maxWidth = Math.max(160, limit - bar.getBoundingClientRect().left) + 'px';
+    } else {
+        bar.style.maxWidth = '';
+    }
 }
 window.addEventListener('resize', function () { if (typeof tallyFitBar === 'function') tallyFitBar(); });
+
+// TALLY 1090 build 3d: the "more buttons" fold on upright and short screens.
+(function () {
+    function placeFold() {
+        let btn = document.getElementById('tally_fold_btn');
+        if (!btn) return;
+        document.documentElement.style.setProperty('--TALLY_FOLD_TOP', btn.offsetTop + 'px');
+    }
+    function start() {
+        let btn = document.getElementById('tally_fold_btn');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            let open = !document.body.classList.contains('tally_fold_open');
+            document.body.classList.toggle('tally_fold_open', open);
+            btn.classList.toggle('activeButton', open);
+            btn.classList.toggle('inActiveButton', !open);
+            placeFold();
+        });
+        window.addEventListener('resize', placeFold);
+        placeFold();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
