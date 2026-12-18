@@ -1144,3 +1144,33 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
 #highlighted_infoblock .tt_v { font: 500 calc(13px * var(--SCALE))/1.1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums; color: #F5E8D8; white-space: nowrap; }
 #highlighted_infoblock .tt_hidden { display: none; }
+
+/* TALLY 1090 build 4a: details card top - photo, callsign with category chip, REG / TYPE tiles.
+   Same light tech look as the floating card: plain CSS, system fonts, no blur, no shadows. */
+#selected_infoblock { border-left: 3px solid var(--tally-cat, #8FA0C4); }
+#selected_infoblock #photo_container { margin: calc(6px * var(--SCALE)) calc(6px * var(--SCALE)) 0; border-radius: 8px; overflow: hidden;
+  border: 1px solid rgba(240, 154, 31, 0.35); background: rgba(13, 32, 73, 0.6); }
+#selected_infoblock #photo_container.hidden { display: none; }
+#selected_infoblock #selected_photo img { display: block; width: 100%; height: auto; }
+#selected_infoblock #copyrightInfo { font-size: calc(9px * var(--SCALE)); padding: 2px 6px; color: rgba(245, 232, 216, 0.6); }
+#selected_infoblock .highlightedTitle { display: block; width: auto; margin: 0 calc(6px * var(--SCALE));
+  padding-top: calc(6px * var(--SCALE)); border-bottom: none; }
+#selected_infoblock .highlightedTitle > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#selected_infoblock #selected_callsign { font-size: calc(22px * var(--SCALE)); font-weight: 600; letter-spacing: 0.06em; color: #F5E8D8; }
+#selected_infoblock .tt_cat { font: 700 calc(10px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.1em; padding: 3px 6px; border-radius: 4px; background: var(--tally-cat, #8FA0C4); color: var(--tally-cat-ink, #0D2049); }
+#selected_infoblock #selected_icao { font: 500 calc(10px * var(--SCALE))/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.08em; color: rgba(245, 232, 216, 0.65); }
+#selected_infoblock .tally_sel_tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: calc(6px * var(--SCALE)) calc(6px * var(--SCALE)) calc(4px * var(--SCALE));
+  background: rgba(240, 154, 31, 0.18); border: 1px solid rgba(240, 154, 31, 0.35); border-radius: 8px; overflow: hidden; }
+#selected_infoblock .tally_sel_tiles .tt_tile { display: flex; flex-direction: column; gap: 3px; background: #0D2049;
+  padding: calc(6px * var(--SCALE)) calc(9px * var(--SCALE)); }
+#selected_infoblock .tally_sel_tiles .tt_k { font: 600 calc(9px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.16em; color: rgba(240, 154, 31, 0.85); }
+#selected_infoblock .tally_sel_tiles .tt_v { font: 500 calc(15px * var(--SCALE))/1.1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: #F5E8D8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#selected_infoblock .infoblockCloseBox { z-index: 5; }
+#selected_infoblock #photo_container { height: auto !important; }
+#selected_infoblock #selected_photo { width: 100% !important; }
+#selected_infoblock #selected_icao { font-weight: 500; }
+#selected_infoblock { z-index: 3; }

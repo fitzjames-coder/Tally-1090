@@ -52,10 +52,16 @@
       <div id="selected_infoblock" style="display: none">
         <div id="infoblock_close" class="infoblockCloseBox"></div>
         <div id="infoblock-container">
+          <!-- TALLY 1090 4a: photo first, then callsign with category chip, then REG / TYPE tiles -->
+          <div id="photo_container">
+            <div title="Aircraft Photo" id="selected_photo"></div>
+            <div id="copyrightInfo"></div>
+          </div>
 
           <div class="highlightedTitle infoBlockSection">
             <div>
               <span class="identLarge" title="Callsign: Typically the air traffic control callsign or the aircraft's registration, as entered into the transponder by the pilot" id="selected_callsign">n/a</span>
+              <span id="tally_sel_cat" class="tt_cat">UNK</span>
             </div>
             <div id="selected_icao" title="ICAO hex ID: The aircraft's unique ICAO identification number shown in hexadecimal format as set in the aircrafts transponder (can be wrong, we will still display the data with the wrong hex)">
             </div>
@@ -119,6 +125,10 @@
               <span><a class="link" target="_blank" href="https://en.wikipedia.org/wiki/Aviation_transponder_interrogation_modes#ICAO_24-bit_address" rel="noreferrer">What is a hex ID?</a></span>
             </div>
           </div>
+          <div class="tt_grid tally_sel_tiles">
+            <div class="tt_tile"><span class="tt_k">REG</span><span id="selected_registration" class="tt_v">n/a</span></div>
+            <div class="tt_tile"><span class="tt_k">TYPE</span><span id="selected_icaotype" class="tt_v"></span></div>
+          </div>
           <div id=reg_info class="infoBlockSection">
             <table class="infoSectionTable">
               <tr id=pf_info_container class=>
@@ -126,20 +136,6 @@
                   <div>
                     <span class="identMedium" id="selected_pf_info"> </span>
                   </div>
-                </td>
-              </tr>
-              <tr id=photo_container>
-                <td>
-                  <div title="Aircraft Photo" id="selected_photo"></div>
-                  <div id="copyrightInfo"></div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <div class="infoHeading">
-                    <span title="Registration: The alphanumeric registration code assigned by the country in which the aircraft is registered.">Reg.: </span>
-                  </div>
-                  <div class="infoData"><span id="selected_registration">n/a</span></div>
                 </td>
               </tr>
               <tr>
@@ -163,12 +159,6 @@
                     <span title="Database flags (military / PIA / LAD)">DB flags: </span>
                   </div>
                   <div class="infoData"><span id="selected_dbFlags">n/a</span></div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="infoHeading" title="ICAO type code (A320/B738)">Type: </span>
-                  <span class="infoData" id="selected_icaotype"></span>
                 </td>
               </tr>
               <tr>
