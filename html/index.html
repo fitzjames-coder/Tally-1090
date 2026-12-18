@@ -751,6 +751,16 @@
 
       <div id="map_container" style="background-color:#D2D2D2;">
         <!-- MAP_CONTAINER_ANCHOR -->
+        <!-- TALLY 1090 build 3b: top bar floating on the map -->
+        <div id="tally_topbar">
+          <img src="images/tally-1090-icon.png" alt="">
+          <span class="tally_tb_name">TALLY <span>1090</span></span>
+          <span id="tally_tb_live" class="tally_tb_live" title="Live data"></span>
+          <span class="tally_tb_chip"><b id="tally_tb_ac">0</b> aircraft</span>
+          <span class="tally_tb_chip tally_tb_msgs"><b id="tally_tb_msgs">0</b> msg/s</span>
+          <button id="tally_tb_hide" type="button" title="Hide bar" aria-label="Hide bar">&#x2715;</button>
+        </div>
+        <button id="tally_tb_show" type="button" title="Show bar" aria-label="Show bar">TALLY &#x25BE;</button>
         <div id="map_canvas" style="background-color:#D2D2D2;">
         </div>
         <div id="iconTestCanvas" style="background-color:#D2D2D2;display:none;">

@@ -9342,3 +9342,46 @@ initialize();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
 })();
+
+// TALLY 1090 build 3b: top bar floating on the map.
+// Copies the plane count and message rate from tar1090's own counters, and
+// shows a live dot that turns red when no new data has arrived for 10 seconds.
+(function () {
+    let lastNow = null;
+    let lastChange = 0;
+    function txt(id) {
+        let el = document.getElementById(id);
+        return el ? el.textContent.trim() : '';
+    }
+    function tick() {
+        let ac = document.getElementById('tally_tb_ac');
+        let msgs = document.getElementById('tally_tb_msgs');
+        let live = document.getElementById('tally_tb_live');
+        if (!ac || !msgs || !live) return;
+        let a = txt('dump1090_total_ac');
+        let m = txt('dump1090_message_rate');
+        ac.textContent = (a && a !== 'n/a') ? a : '0';
+        msgs.textContent = (m && m !== 'n/a') ? m : '0';
+        let dataNow = (typeof now !== 'undefined') ? now : 0;
+        if (dataNow !== lastNow) { lastNow = dataNow; if (dataNow) lastChange = Date.now(); }
+        live.classList.toggle('on', lastChange > 0 && (Date.now() - lastChange) < 10000);
+    }
+    function setHidden(hidden) {
+        document.body.classList.toggle('tally_tb_hidden', hidden);
+        try { localStorage.setItem('tally_topbar_hidden', hidden ? '1' : '0'); } catch (e) {}
+    }
+    function start() {
+        let hide = document.getElementById('tally_tb_hide');
+        let show = document.getElementById('tally_tb_show');
+        if (!hide || !show) return;
+        hide.addEventListener('click', function () { setHidden(true); });
+        show.addEventListener('click', function () { setHidden(false); });
+        let saved = null;
+        try { saved = localStorage.getItem('tally_topbar_hidden'); } catch (e) {}
+        if (saved === '1') document.body.classList.add('tally_tb_hidden');
+        tick();
+        setInterval(tick, 1000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
