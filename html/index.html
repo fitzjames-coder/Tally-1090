@@ -756,8 +756,13 @@
           <img src="images/tally-1090-icon.png" alt="">
           <span class="tally_tb_name">TALLY <span>1090</span></span>
           <span id="tally_tb_live" class="tally_tb_live" title="Live data"></span>
-          <span class="tally_tb_chip"><b id="tally_tb_ac">0</b> aircraft</span>
-          <span class="tally_tb_chip tally_tb_msgs"><b id="tally_tb_msgs">0</b> msg/s</span>
+          <span class="tally_tb_chip"><b id="tally_tb_ac">0</b><span class="tally_tb_ac_word"> aircraft</span></span>
+          <span class="tally_tb_cat" title="airliners"><i style="background:#F5E8D8"></i><b id="tally_tb_airliner">0</b><span data-one=" airliner"> airliners</span></span>
+          <span class="tally_tb_cat" title="GA"><i style="background:#5E8F6B"></i><b id="tally_tb_ga">0</b><span> GA</span></span>
+          <span class="tally_tb_cat" title="helicopters"><i style="background:#F09A1F"></i><b id="tally_tb_helicopter">0</b><span data-one=" helicopter"> helicopters</span></span>
+          <span class="tally_tb_cat" title="cargo"><i style="background:#005281"></i><b id="tally_tb_cargo">0</b><span> cargo</span></span>
+          <span class="tally_tb_cat" title="military"><i style="background:#D24649"></i><b id="tally_tb_military">0</b><span> military</span></span>
+          <span class="tally_tb_cat" title="unresolved"><i style="background:#8FA0C4"></i><b id="tally_tb_unresolved">0</b><span> unresolved</span></span>
           <button id="tally_tb_hide" type="button" title="Hide bar" aria-label="Hide bar">&#x2715;</button>
         </div>
         <button id="tally_tb_show" type="button" title="Show bar" aria-label="Show bar">TALLY &#x25BE;</button>
@@ -810,10 +815,7 @@
         </div>
         <div id="header_top" class="infoHeading">
           <div class="buttonContainer">
-            <span id="U" title="only show the U2 and other military planes" class="button inActiveButton" onclick="toggleMilitary();"><span class="buttonText">U</span></span>
-            <span id="H" title="(H)ome / Reset Map" class="button inActiveButton" onclick="resetMap();"><span class="buttonText">H</span></span>
-            <span id="T" title="All (T)racks" class="button inActiveButton" onclick="selectAllPlanes();"><span class="buttonText">T</span></span>
-            <span id="RP" title="Repla(Y)" class="button inActiveButton replayButton" onclick="showReplayBar();" style="display: none"><span class="buttonText"></span></span>
+            <!-- TALLY 1090 3b: U H T moved into the right-hand column -->
           </div>
         </div>
         <div id="header_side" class="infoHeading">
@@ -844,6 +846,12 @@
             </div>
             <div id="R" title="Follow a (R)andom plane!" class="button inActiveButton" onclick="followRandomPlane();"><span class="buttonText">R</span></div>
             <div id="F" title="(F)ollow" class="button inActiveButton" onclick="toggleFollow();"><span class="buttonText">F</span></div>
+            <div class="buttonSpacer">
+            </div>
+            <div id="U" title="only show the U2 and other military planes" class="button inActiveButton" onclick="toggleMilitary();"><span class="buttonText">U</span></div>
+            <div id="H" title="(H)ome / Reset Map" class="button inActiveButton" onclick="resetMap();"><span class="buttonText">H</span></div>
+            <div id="T" title="All (T)racks" class="button inActiveButton" onclick="selectAllPlanes();"><span class="buttonText">T</span></div>
+            <div id="RP" title="Repla(Y)" class="button inActiveButton replayButton" onclick="showReplayBar();" style="display: none"><span class="buttonText"></span></div>
           </div>
         </div>
         <div id="altitude_chart" class="ol-unselectable ol-control altitudeFeet">
@@ -1112,6 +1120,7 @@
     <!-- JS_ANCHOR3 -->
     <script>let spriteSrc = 'images/sprites.png';</script>
     <script src="planeObject.js"></script>
+    <script src="tally-cargo-ops.js"></script>
     <script src="script.js"></script>
 
     <link rel="preload" as="image" crossOrigin="anonymous" href="images/sprites.png">

@@ -9344,8 +9344,97 @@ initialize();
 })();
 
 // TALLY 1090 build 3b: top bar floating on the map.
-// Copies the plane count and message rate from tar1090's own counters, and
-// shows a live dot that turns red when no new data has arrived for 10 seconds.
+// Copies the plane count from tar1090's own counter, counts the planes by
+// TALLY ART category, and shows a live dot that turns red when no new data
+// has arrived for 10 seconds.
+//
+// The category rules are copied from census-sample.py on TALLY STATION, the
+// classifier TALLY ART uses, so the bar and the wall split planes the same way.
+// First rule that applies wins: MILITARY, HELICOPTER, CARGO, AIRLINER, GA,
+// UNRESOLVED. Non-ICAO tracks (hex starting "~"), which the census leaves out,
+// are counted as UNRESOLVED here so the chips add up to the aircraft total.
+const TALLY_AIRLINER_TYPES = new Set(`
+A19N A20N A21N A306 A30B A310 A318 A319 A320 A321 A332 A333 A337 A338 A339
+A342 A343 A345 A346 A359 A35K A388 A3ST BCS1 BCS3
+B37M B38M B39M B3XM B461 B462 B463 B701 B703 B712 B720 B721 B722 B732 B733
+B734 B735 B736 B737 B738 B739 B741 B742 B743 B744 B748 B74R B74S B752 B753
+B762 B763 B764 B772 B773 B778 B779 B77L B77W B788 B789 B78X BLCF R721 R722
+AT43 AT44 AT45 AT46 AT72 AT73 AT75 AT76
+CRJ1 CRJ2 CRJ7 CRJ9 CRJX
+E110 E120 E135 E145 E45X E170 E190 E195 E275 E290 E295 E75L E75S
+DH8A DH8B DH8C DH8D DHC7
+F100 F27 F28 F50 F60 F70
+MD11 MD81 MD82 MD83 MD87 MD88 MD90 DC10 L101 L188
+DC2 DC3 DC3S DC3T DC4 DC6 DC7 DC85 DC86 DC87 DC91 DC92 DC93 DC94 DC95
+CONI CVLP CVLT M404 L14 L18 JU52
+A124 A225 A148 A158 A178 AN24 AN38
+IL18 IL62 IL86 IL96 I114 T134 T154 T204 T334 YK40 YK42 SU95 MC23
+RJ1H RJ70 RJ85 BA11 A748 ATP JS31 JS32 JS41 SB20 SF34 SH33 SH36 SW4 B190
+D228 D328 J328 L410 L610 MA60 N250 N262 YS11 AJ27 C919 MRJ7 MRJ9
+`.split(/\s+/).filter(Boolean));
+const TALLY_GA_HEAVY_TYPES = new Set(`
+BE20 B350 BE40 BE4W MU30 AT8T
+C25C C560 C56X C650 C680 C68A C700 C750
+CL30 CL35 CL60 GL5T GL7T GLEX
+E35L E545 E550 E55P PC24
+F2TH F900 FA10 FA20 FA50 FA6X FA7X FA8X
+ASTR G150 G250 G280 GALX GA3C GA4C GA5C GA6C GA7C GA8C
+GLF2 GLF3 GLF4 GLF5 GLF6 G159
+H25A H25B H25C HA4T HF20 JCOM WW23 WW24 SBR1 SBR2 L29A L29B
+LJ31 LJ35 LJ40 LJ45 LJ55 LJ60 LJ70 LJ75 LJ85
+`.split(/\s+/).filter(Boolean));
+const TALLY_CARGO_CURATED = `
+FDX UPS BCS DHK DHX DAE DHL GTI CKS KFS ABX ATN PAC SOO AJT WGN
+CLX ICV MPH TAY SWN NPT ABR ABV MNB AZG CSS YZR AHK NCA
+`.split(/\s+/).filter(Boolean);
+const TALLY_FREIGHTER_RE = /FREIGHT|\bP2F\b|\bBCF\b|\bBDSF\b|\bSF\b|\(F\)|\d[A-Z0-9]*F\b/;
+let tallyCargoOps = null;
+function tallyCargoSet() {
+    if (tallyCargoOps) return tallyCargoOps;
+    // tally-cargo-ops.js is written on TALLY STATION at copy time from the airline book
+    let extra = (typeof TALLY_CARGO_FROM_BOOK !== 'undefined') ? TALLY_CARGO_FROM_BOOK : [];
+    tallyCargoOps = new Set(TALLY_CARGO_CURATED.concat(extra));
+    return tallyCargoOps;
+}
+function tallyClassify(plane) {
+    if (!plane.icao || plane.icao[0] === '~') return 'UNRESOLVED';
+    if (plane.tallyDbMil) return 'MILITARY';
+    let typ = (plane.icaoType || '').trim().toUpperCase();
+    let desc = typ ? (plane.typeDescription || '') : '';
+    let wtc = typ ? (plane.wtc || '') : '';
+    let cls = desc.slice(0, 1);
+    if ('HGR'.includes(cls) && cls) return 'HELICOPTER';
+    let airliner = TALLY_AIRLINER_TYPES.has(typ);
+    let name = (plane.typeLong || '').toUpperCase();
+    let fl = (plane.flight || '').trim().toUpperCase();
+    let m = fl.match(/^([A-Z]{3})\d/);
+    let code = m ? m[1] : '';
+    if ((airliner && TALLY_FREIGHTER_RE.test(name)) || (code && tallyCargoSet().has(code))) return 'CARGO';
+    if (airliner) return 'AIRLINER';
+    if (TALLY_GA_HEAVY_TYPES.has(typ)) return 'GA';
+    if (cls && 'LSABP'.includes(cls) && (wtc === 'L' || wtc === '-' || desc.slice(1, 2) === '0')) return 'GA';
+    return 'UNRESOLVED';
+}
+function tallyCategoryCounts() {
+    let counts = {AIRLINER: 0, GA: 0, HELICOPTER: 0, CARGO: 0, MILITARY: 0, UNRESOLVED: 0};
+    if (typeof g !== 'undefined' && g.planesOrdered) {
+        for (let i = 0; i < g.planesOrdered.length; ++i) {
+            let plane = g.planesOrdered[i];
+            if (plane.visible) counts[tallyClassify(plane)]++;
+        }
+    }
+    for (let k in counts) {
+        let el = document.getElementById('tally_tb_' + k.toLowerCase());
+        if (!el) continue;
+        el.textContent = counts[k];
+        el.parentElement.classList.toggle('zero', counts[k] === 0);
+        let word = el.nextElementSibling;
+        if (word && word.dataset.one) {
+            if (!word.dataset.many) word.dataset.many = word.textContent;
+            word.textContent = (counts[k] === 1) ? word.dataset.one : word.dataset.many;
+        }
+    }
+}
 (function () {
     let lastNow = null;
     let lastChange = 0;
@@ -9355,13 +9444,11 @@ initialize();
     }
     function tick() {
         let ac = document.getElementById('tally_tb_ac');
-        let msgs = document.getElementById('tally_tb_msgs');
         let live = document.getElementById('tally_tb_live');
-        if (!ac || !msgs || !live) return;
+        if (!ac || !live) return;
         let a = txt('dump1090_total_ac');
-        let m = txt('dump1090_message_rate');
         ac.textContent = (a && a !== 'n/a') ? a : '0';
-        msgs.textContent = (m && m !== 'n/a') ? m : '0';
+        tallyCategoryCounts();
         let dataNow = (typeof now !== 'undefined') ? now : 0;
         if (dataNow !== lastNow) { lastNow = dataNow; if (dataNow) lastChange = Date.now(); }
         live.classList.toggle('on', lastChange > 0 && (Date.now() - lastChange) < 10000);
@@ -9381,6 +9468,25 @@ initialize();
         if (saved === '1') document.body.classList.add('tally_tb_hidden');
         tick();
         setInterval(tick, 1000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+
+// TALLY 1090 build 3b: tells the stylesheet how tall the right-hand button column is,
+// so the layers button can sit just below it.
+(function () {
+    function sideHeight() {
+        let side = document.getElementById('header_side');
+        if (!side) return;
+        document.documentElement.style.setProperty('--TALLY_SIDE_H', side.offsetHeight + 'px');
+    }
+    function start() {
+        let side = document.getElementById('header_side');
+        if (!side) return;
+        if (window.ResizeObserver) new ResizeObserver(sideHeight).observe(side);
+        window.addEventListener('resize', sideHeight);
+        sideHeight();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
