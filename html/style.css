@@ -1010,3 +1010,14 @@ input[type="text"], input[type="search"], input:not([type]) {
     border: 1px solid #F09A1F;
     border-radius: calc( 2px * var(--SCALE));
 }
+
+/* TALLY 1090 build 3a: map fills the whole screen, plane list sits on top of it */
+#layout_container { position: relative; overflow: hidden; }
+#map_canvas { width: calc(100% + var(--TALLY_LIST_W, 0px)); }
+#sidebar_container { position: relative; z-index: 2; background-color: var(--BGCOLOR1); }
+/* 3a: hover card and details card slightly see-through; the plane list stays solid */
+#selected_infoblock, #highlighted_infoblock { background-color: color-mix(in srgb, var(--BGCOLOR1) 85%, transparent); }
+/* 3a: keep the map's own buttons clear of the list */
+.ol-zoom { left: calc(100% - calc( 65px * var(--SCALE)) - var(--TALLY_LIST_W, 0px)); }
+.layer-switcher { right: calc( calc( 44px * var(--SCALE)) + var(--TALLY_LIST_W, 0px)) !important; }
+.ol-attribution { right: calc(0.5em + var(--TALLY_LIST_W, 0px)) !important; }
