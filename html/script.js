@@ -9679,12 +9679,30 @@ function tallyClassify(plane) {
     if (cls && 'LSABP'.includes(cls) && (wtc === 'L' || wtc === '-' || desc.slice(1, 2) === '0')) return 'GA';
     return 'UNRESOLVED';
 }
+// TALLY 1090 build 6b: quick filters. Tap a top-bar chip to show only that kind of
+// plane on the map, the list and the strip; tap it again for all. Not saved: a reload shows all.
+// var (hoisted), not let: isFiltered() can run before this part of the file during start-up.
+var tallyCatFilter = null;
+function tallySetCatFilter(kind) {
+    tallyCatFilter = (kind && kind !== tallyCatFilter) ? kind : null;
+    document.body.classList.toggle('tally_filtering', !!tallyCatFilter);
+    let cats = document.querySelectorAll('#tally_topbar .tally_tb_cat');
+    for (let i = 0; i < cats.length; ++i) {
+        let b = cats[i].querySelector('b');
+        let k = b ? b.id.replace('tally_tb_', '').toUpperCase() : '';
+        cats[i].classList.toggle('on', k === tallyCatFilter);
+        cats[i].setAttribute('aria-pressed', k === tallyCatFilter ? 'true' : 'false');
+    }
+    if (typeof refreshFilter === 'function') refreshFilter();
+    if (typeof tallyOverhead === 'function') tallyOverhead();
+}
 function tallyCategoryCounts() {
     let counts = {AIRLINER: 0, GA: 0, HELICOPTER: 0, CARGO: 0, MILITARY: 0, UNRESOLVED: 0};
     if (typeof g !== 'undefined' && g.planesOrdered) {
         for (let i = 0; i < g.planesOrdered.length; ++i) {
             let plane = g.planesOrdered[i];
-            if (plane.visible) counts[tallyClassify(plane)]++;
+            // 6b: chips keep counting every kind while a quick filter is on
+            if (plane.visible || plane.tallyCatHidden) counts[tallyClassify(plane)]++;
         }
     }
     for (let k in counts) {
@@ -9698,6 +9716,9 @@ function tallyCategoryCounts() {
             word.textContent = (counts[k] === 1) ? word.dataset.one : word.dataset.many;
         }
     }
+    let total = 0;
+    for (let k in counts) total += counts[k];
+    return total;
 }
 (function () {
     let lastNow = null;
@@ -9711,8 +9732,9 @@ function tallyCategoryCounts() {
         let live = document.getElementById('tally_tb_live');
         if (!ac || !live) return;
         let a = txt('dump1090_total_ac');
-        ac.textContent = (a && a !== 'n/a') ? a : '0';
-        tallyCategoryCounts();
+        let all = tallyCategoryCounts();
+        // 6b: with a quick filter on, the count still shows every plane, as the chips do
+        ac.textContent = tallyCatFilter ? String(all) : ((a && a !== 'n/a') ? a : '0');
         tallyOverhead();
         let dataNow = (typeof now !== 'undefined') ? now : 0;
         if (dataNow !== lastNow) { lastNow = dataNow; if (dataNow) lastChange = Date.now(); }
@@ -9735,6 +9757,15 @@ function tallyCategoryCounts() {
         document.body.classList.toggle('tally_cat_colours', tallyCatColours);
         let logo = document.querySelector('#tally_topbar .tally_tb_logo');
         if (logo) logo.addEventListener('click', function () { tallySetCatColours(!tallyCatColours); });
+        let cats = document.querySelectorAll('#tally_topbar .tally_tb_cat');
+        for (let i = 0; i < cats.length; ++i) {
+            let b = cats[i].querySelector('b');
+            if (!b) continue;
+            let kind = b.id.replace('tally_tb_', '').toUpperCase();
+            cats[i].setAttribute('role', 'button');
+            cats[i].setAttribute('aria-pressed', 'false');
+            cats[i].addEventListener('click', function () { tallySetCatFilter(kind); });
+        }
         tick();
         setInterval(tick, 1000);
     }
