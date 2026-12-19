@@ -713,6 +713,17 @@ PlaneObject.prototype.getMarkerColor = function(options) {
     if (monochromeMarkers) {
         return hexToHSL(monochromeMarkers);
     }
+    // TALLY 1090 5b: the TALLY logo on the top bar switches planes to TALLY ART category colours
+    if (typeof tallyCatColours !== 'undefined' && tallyCatColours && typeof tallyClassify === 'function') {
+        let c = hexToHSL(TALLY_CAT_HEX[tallyClassify(this)] || '#8FA0C4');
+        if ((this.dataSource == 'adsc' && this.seen_pos > 20 * 60)
+            || (!globeIndex && this.dataSource != 'adsc' && this.seen_pos > 15)) {
+            c[1] = Math.max(0, c[1] - 35);
+        }
+        if (this.selected && !SelectedAllPlanes && !onlySelected) c[2] = Math.min(95, c[2] + 12);
+        if (atcStyle && (this.squawk == '7700' || this.squawk == '7600' || this.squawk == '7500')) return [0, 100, 40];
+        return c;
+    }
 
     let alt = options.noRound ? this.altitude : this.alt_rounded;
     if (this.category == 'C3' || this.icaoType == 'TWR' || (this.icaoType == null && this.squawk == 7777))

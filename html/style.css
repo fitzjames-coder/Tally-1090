@@ -1199,3 +1199,8 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
 #selected_infoblock #tally_sel_climb_tile[data-dir="down"] .tt_v { color: #F09A1F; }
 #selected_infoblock .tally_k_unit { letter-spacing: 0.04em; text-transform: lowercase; opacity: 0.8; }
 #selected_infoblock .tally_sel_nums .tt_k { white-space: nowrap; }
+
+/* ---- TALLY 1090 build 5b: TALLY logo on the top bar is the plane colour switch ---- */
+#tally_topbar .tally_tb_logo { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* in category mode the altitude colour bar is no legend for the planes, so it hides */
+body.tally_cat_colours #altitude_chart { display: none !important; }
