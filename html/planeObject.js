@@ -253,6 +253,13 @@ PlaneObject.prototype.isFiltered = function() {
     if (this.selected)
         return false;
 
+    // TALLY 1090 build 6b: quick filter from the top-bar chips (one kind at a time)
+    if (typeof tallyCatFilter !== 'undefined' && tallyCatFilter && typeof tallyClassify === 'function'
+        && tallyClassify(this) !== tallyCatFilter) {
+        this.tallyCatHidden = true;
+        return true;
+    }
+
     // aiscatcher layer switched off: hide the ships from the table as well
     if (this.dataSource == 'ais' && g.aiscatcherLayer && !g.aiscatcherLayer.getVisible())
         return true;
@@ -1719,6 +1726,7 @@ PlaneObject.prototype.updateTick = function(redraw) {
 
 PlaneObject.prototype.updateVisible = function() {
     this.inView = inView(this.position, lastRenderExtent);
+    this.tallyCatHidden = false;
     this.visible = this.checkVisible() && !this.isFiltered();
 };
 
