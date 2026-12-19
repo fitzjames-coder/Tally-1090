@@ -9775,10 +9775,14 @@ function tallyOverhead() {
         c.dataset.hex = p.icao;
         c.classList.toggle('sel', !!p.selected);
         c.style.setProperty('--k', (typeof TALLY_CAT_HEX !== 'undefined' && TALLY_CAT_HEX[tallyClassify(p)]) || '#8FA0C4');
-        let cs = (p.flight && p.flight.trim()) ? p.flight.trim() : (p.registration || p.icao.toUpperCase());
+        // the card's top line is the registration (as TALLY Spotter), never the callsign or the hex;
+        // no known registration = no top line
+        let reg = p.registration ? p.registration.trim() : '';
         let op = (typeof tallyFlightOp === 'function' && tallyFlightOp(p)) || '';
-        let line2 = [p.icaoType || '', op].filter(Boolean).join(' · ') || p.registration || '';
-        c.querySelector('.oh_cs').textContent = cs;
+        let line2 = [p.icaoType || '', op].filter(Boolean).join(' · ');
+        let csEl = c.querySelector('.oh_cs');
+        csEl.textContent = reg;
+        csEl.style.display = reg ? '' : 'none';
         c.querySelector('.oh_op').textContent = line2;
         c.querySelector('.oh_dist').textContent = format_distance_long(p.sitedist, DisplayUnits);
         c.querySelector('.oh_alt').textContent = format_altitude_long(adjust_baro_alt(p.altitude), 0, DisplayUnits);
