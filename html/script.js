@@ -2883,6 +2883,7 @@ function initMapEarly() {
     });
     layers.push(siteCircleLayer);
 
+
     siteCircleLayer.on('change:visible', function(evt) {
         if (evt.target.getVisible()) {
             runAfterLoad(geoFindMe);
@@ -5370,6 +5371,8 @@ function toggleTableInView(arg) {
 function toggleLabels() {
     g.enableLabels = !g.enableLabels;
     loStore['enableLabels'] = g.enableLabels;
+    // TALLY 1090 5d: L always starts the ladder at its first step, the logo on its own
+    if (g.enableLabels) { g.extendedLabels = 0; loStore['extendedLabels'] = 0; buttonActive('#O', 0); }
     for (let key in g.planesOrdered) {
         g.planesOrdered[key].updateMarker();
     }
@@ -5388,7 +5391,7 @@ function toggleExtendedLabels(options) {
     if (!options.noIncrement) {
         g.extendedLabels++;
     }
-    g.extendedLabels %= 4;
+    g.extendedLabels %= TALLY_LABEL_LEVELS;   // TALLY 1090 5d: five steps, not tar1090's four
     //console.log(extendedLabels);
     loStore['extendedLabels'] = g.extendedLabels;
     for (let key in g.planesOrdered) {
@@ -9506,6 +9509,130 @@ function tallySetCatColours(on) {
     document.body.classList.toggle('tally_cat_colours', tallyCatColours);
     try { localStorage.setItem('tally_plane_colours', tallyCatColours ? 'cat' : 'alt'); } catch (e) {}
     if (typeof mapRefresh === 'function') mapRefresh(true);
+}
+// TALLY 1090 5d: the label ladder. L turns the tags on at the first step; O steps through:
+// 0 logo only (callsign if no logo), 1 + callsign, 2 + speed and height, 3 + reg and type, 4 + wind.
+// Tags are drawn as small TALLY cards: deep navy, thin amber edge, cream text, the logo on a cream plate.
+// Logos are TALLY ART's set on TALLY STATION (/showcase/logos), never in the repo.
+const TALLY_LABEL_LEVELS = 5;
+let tallyMapLogos = true;
+const tallyMissingLogos = {};   // codes with no logo in TALLY ART's set: asked once, never again
+const tallyLogoImgs = {};
+function tallyLogoState(code) {
+    let im = tallyLogoImgs[code];
+    if (!im) {
+        im = new Image();
+        im.tallyState = 'wait';
+        im.onload = function () { im.tallyState = 'ok'; tallyTagsDirty(); };
+        im.onerror = function () { im.tallyState = 'none'; tallyMissingLogos[code] = true; tallyTagsDirty(); };
+        im.src = '/showcase/logos/' + code + '.png';
+        tallyLogoImgs[code] = im;
+    }
+    return im.tallyState;
+}
+let tallyTagsTimer = null;
+function tallyTagsDirty() {
+    if (tallyTagsTimer) return;
+    tallyTagsTimer = setTimeout(function () {
+        tallyTagsTimer = null;
+        for (let key in g.planesOrdered) g.planesOrdered[key].updateMarker();
+    }, 200);
+}
+function tallyClean(t) {
+    return String(t == null ? '' : t).replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function tallyTagSpec(p, callsign, speedString, altString) {
+    let lvl = ((parseInt(g.extendedLabels) || 0) % TALLY_LABEL_LEVELS + TALLY_LABEL_LEVELS) % TALLY_LABEL_LEVELS;
+    let code = null;
+    if (tallyMapLogos && !p.tallyDbMil && tallyFlightOp(p)) {
+        code = tallyOpCode(p);
+        if (code && tallyLogoState(code) !== 'ok') code = null;
+    }
+    let showCs = (lvl >= 1 || !code);
+    let lines = [];
+    if (showCs && useRouteAPI && p.dataSource != 'ais' && p.routeString) lines.push(tallyClean(p.routeString));
+    let moving = (!p.onGround || (p.speed && p.speed > 18) || (p.selected && !SelectedAllPlanes));
+    if (lvl >= 2 && moving) lines.push(tallyClean(speedString) + '  ·  ' + tallyClean(altString));
+    if (lvl >= 3) lines.push((p.registration || '?') + '  ·  ' + (p.icaoType || '?'));
+    if (lvl >= 4) {
+        if (p.wd != null) lines.push('Wind ' + format_track_arrow((p.wd + 180) % 360) + ' ' + p.wd + '°  ' + tallyClean(format_speed_long(p.ws, DisplayUnits)));
+        else lines.push('Wind n/a');
+    }
+    let cs = showCs ? tallyClean(callsign) : '';
+    let sel = !!p.selected;
+    return { code: code, cs: cs, lines: lines, sel: sel,
+             key: (code || '') + '|' + cs + '|' + lines.join('/') + '|' + (sel ? 1 : 0) + '|' + labels_top };
+}
+const tallyTagCache = {};
+let tallyTagCacheN = 0;
+function tallyRoundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function tallyTagCanvas(t) {
+    let dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    let k = t.key + '|' + dpr + '|' + globalScale + '|' + labelScale;
+    if (tallyTagCache[k]) return tallyTagCache[k];
+    if (tallyTagCacheN > 600) { for (let x in tallyTagCache) delete tallyTagCache[x]; tallyTagCacheN = 0; }
+    let s = globalScale * labelScale;
+    let fam = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+    let fBig = 'bold ' + (12 * s) + 'px ' + fam, fSmall = (10 * s) + 'px ' + fam;
+    let cv = document.createElement('canvas'), c = cv.getContext('2d');
+    let pad = 4 * s, gap = 5 * s, plW = t.code ? 40 * s : 0, plH = t.code ? 19 * s : 0;
+    let bigH = 14 * s, smallH = 12 * s;
+    c.font = fBig; let csW = t.cs ? c.measureText(t.cs).width : 0;
+    c.font = fSmall; let smW = 0;
+    for (let ln of t.lines) smW = Math.max(smW, c.measureText(ln).width);
+    let logoOnly = t.code && !t.cs && !t.lines.length;
+    let rowH = Math.max(plH, t.cs ? bigH : 0);
+    let rowW = plW + (plW && csW ? gap : 0) + csW;
+    let W = logoOnly ? plW : Math.ceil(Math.max(rowW, smW) + 2 * pad);
+    let H = logoOnly ? plH : Math.ceil(rowH + t.lines.length * smallH + 2 * pad + (t.lines.length ? 1 * s : 0));
+    let edge = (t.sel ? 2 : 1) * s;
+    cv.width = Math.ceil((W + 2 * edge) * dpr); cv.height = Math.ceil((H + 2 * edge) * dpr);
+    c.scale(dpr, dpr); c.translate(edge, edge);
+    let ox = 0, oy = 0;
+    if (!logoOnly) {
+        tallyRoundRect(c, 0, 0, W, H, 5 * s);
+        c.fillStyle = 'rgba(13, 32, 73, 0.90)'; c.fill();
+        c.lineWidth = edge; c.strokeStyle = t.sel ? '#F09A1F' : 'rgba(240, 154, 31, 0.75)'; c.stroke();
+        ox = pad; oy = pad;
+    }
+    if (t.code) {
+        let py = oy + (rowH - plH) / 2;
+        tallyRoundRect(c, ox, py, plW, plH, 3 * s);
+        c.fillStyle = '#F5E8D8'; c.fill();
+        if (logoOnly) { c.lineWidth = edge; c.strokeStyle = t.sel ? '#F09A1F' : 'rgba(240, 154, 31, 0.9)'; c.stroke(); }
+        let im = tallyLogoImgs[t.code];
+        if (im && im.naturalWidth) {
+            let bw = plW - 4 * s, bh = plH - 4 * s;
+            let r = Math.min(bw / im.naturalWidth, bh / im.naturalHeight);
+            let iw = im.naturalWidth * r, ih = im.naturalHeight * r;
+            c.drawImage(im, ox + (plW - iw) / 2, py + (plH - ih) / 2, iw, ih);
+        }
+    }
+    c.textBaseline = 'middle';
+    if (t.cs) {
+        c.font = fBig; c.fillStyle = '#F5E8D8';
+        c.fillText(t.cs, ox + plW + (plW ? gap : 0), oy + rowH / 2 + 0.5 * s);
+    }
+    c.font = fSmall; c.fillStyle = 'rgba(245, 232, 216, 0.78)';
+    let ly = oy + rowH + 1 * s;
+    for (let ln of t.lines) { c.fillText(ln, ox, ly + smallH / 2); ly += smallH; }
+    cv.tallyDpr = dpr;
+    tallyTagCache[k] = cv; tallyTagCacheN++;
+    return cv;
+}
+function tallyTagIcon(t, off) {
+    let cv = tallyTagCanvas(t);
+    return new ol.style.Icon({
+        img: cv,
+        size: [cv.width, cv.height],
+        anchor: [0, labels_top ? 1 : 0],
+        scale: 1 / cv.tallyDpr,
+        displacement: labels_top ? [off, off * 0.3] : [off, -off],
+    });
 }
 function tallyFlightOp(plane) {
     let code = tallyOpCode(plane);

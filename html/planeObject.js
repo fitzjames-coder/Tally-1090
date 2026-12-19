@@ -871,6 +871,7 @@ PlaneObject.prototype.updateIcon = function() {
     let fillColor = hslToRgb(this.getMarkerColor());
     let svgKey  = fillColor + '!' + this.shape.name + '!' + this.strokeWidth;
     let labelText = null;
+    let tallyTag = null;   // TALLY 1090 5d: the TALLY tag that replaces tar1090's text label
 
     if ( g.enableLabels && (!multiSelect || (multiSelect && this.selected)) &&
         (this.dataSource != "ais" || g.zoomLvl >= labelZoomAIS) &&
@@ -889,6 +890,7 @@ PlaneObject.prototype.updateIcon = function() {
             callsign =  'reg: ' + this.registration;
         else
             callsign =   'hex: ' + this.icao;
+        let tallyCallsign = callsign;
         if (useRouteAPI && this.dataSource != "ais" && this.routeString) {
             if (0 && g.extendedLabels) {
                 callsign += ' - ' + this.routeString;
@@ -960,6 +962,9 @@ PlaneObject.prototype.updateIcon = function() {
         if (g.extendedLabels < 3 && !atcStyle) {
             labelText += callsign;
         }
+        if (!atcStyle && typeof tallyTagSpec === 'function') {
+            tallyTag = tallyTagSpec(this, tallyCallsign, speedString, altString);
+        }
     }
     if (!webgl && (this.markerStyle == null || this.markerIcon == null || (this.markerSvgKey != svgKey))) {
         //console.log(this.icao + " new icon and style " + this.markerSvgKey + " -> " + svgKey);
@@ -998,12 +1003,12 @@ PlaneObject.prototype.updateIcon = function() {
     if (!this.markerIcon && !webgl)
         return;
 
-    let styleKey = (webgl ? '' : svgKey) + '!' + labelText + '!' + this.scale;
+    let styleKey = (webgl ? '' : svgKey) + '!' + labelText + '!' + this.scale + '!' + (tallyTag ? tallyTag.key : '');
 
     if (this.styleKey != styleKey || !this.marker.getStyle()) {
         this.styleKey = styleKey;
         let style;
-        if (labelText) {
+        if (labelText && !tallyTag) {
             style = {
                 image: this.markerIcon,
                 text: new ol.style.Text({
@@ -1029,7 +1034,15 @@ PlaneObject.prototype.updateIcon = function() {
         if (webgl)
             delete style.image;
         this.markerStyle = new ol.style.Style(style);
-        this.marker.setStyle(this.markerStyle);
+        if (tallyTag) {
+            let off = this.shape.w * 0.5 * 0.74 * this.scale;
+            this.marker.setStyle([this.markerStyle, new ol.style.Style({
+                image: tallyTagIcon(tallyTag, off),
+                zIndex: this.zIndex,
+            })]);
+        } else {
+            this.marker.setStyle(this.markerStyle);
+        }
     }
     if (webgl)
         return;
