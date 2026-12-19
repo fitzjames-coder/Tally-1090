@@ -9713,6 +9713,7 @@ function tallyCategoryCounts() {
         let a = txt('dump1090_total_ac');
         ac.textContent = (a && a !== 'n/a') ? a : '0';
         tallyCategoryCounts();
+        tallyOverhead();
         let dataNow = (typeof now !== 'undefined') ? now : 0;
         if (dataNow !== lastNow) { lastNow = dataNow; if (dataNow) lastChange = Date.now(); }
         live.classList.toggle('on', lastChange > 0 && (Date.now() - lastChange) < 10000);
@@ -9740,6 +9741,65 @@ function tallyCategoryCounts() {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
 })();
+
+// TALLY 1090 build 6a: overhead strip. A row of small cards along the foot of the map, one per
+// plane nearest TALLY STATION, nearest first. Edge colour = TALLY ART category. Tap a card to open
+// that plane's details. Hides with the top bar (its x), so the bar's switch covers both.
+function tallyOverhead() {
+    let strip = document.getElementById('tally_overhead');
+    if (!strip || typeof g === 'undefined' || !g.planesOrdered) return;
+    let room = strip.clientWidth;
+    if (!room) return;
+    // fixed order: CLOSEST, FURTHEST, HIGHEST - as many as fit (2 on an upright phone, 3 on wider screens)
+    let n = Math.max(1, Math.min(3, Math.floor((room + 6) / 156)));
+    let list = [];
+    for (let i = 0; i < g.planesOrdered.length; ++i) {
+        let p = g.planesOrdered[i];
+        if (p.visible && p.position && p.sitedist != null) list.push(p);
+    }
+    let picks = [];
+    let used = {};
+    function take(tag, better) {
+        let best = null;
+        for (let p of list) if (!used[p.icao] && better(p) !== null && (best === null || better(p) > better(best))) best = p;
+        if (best) { used[best.icao] = true; picks.push({tag: tag, p: best}); }
+    }
+    take('CLOSEST', function (p) { return -p.sitedist; });
+    take('FURTHEST', function (p) { return p.sitedist; });
+    take('HIGHEST', function (p) { return (typeof p.altitude === 'number') ? p.altitude : null; });
+    picks = picks.slice(0, n);
+    while (strip.children.length < 3) {
+        let c = document.createElement('div');
+        c.className = 'tally_oh_card';
+        c.innerHTML = '<span class="oh_top"><span class="oh_cs"></span><span class="oh_tag"></span></span><span class="oh_op"></span><span class="oh_nums"><b class="oh_dist"></b><b class="oh_alt"></b></span>';
+        c.addEventListener('click', function () {
+            if (c.dataset.hex && typeof selectPlaneByHex === 'function') selectPlaneByHex(c.dataset.hex, {follow: false});
+        });
+        strip.appendChild(c);
+    }
+    for (let i = 0; i < strip.children.length; ++i) {
+        let c = strip.children[i];
+        let pk = picks[i];
+        if (!pk) { c.style.display = 'none'; c.dataset.hex = ''; continue; }
+        let p = pk.p;
+        c.style.display = '';
+        c.dataset.hex = p.icao;
+        c.classList.toggle('sel', !!p.selected);
+        c.style.setProperty('--k', (typeof TALLY_CAT_HEX !== 'undefined' && TALLY_CAT_HEX[tallyClassify(p)]) || '#8FA0C4');
+        // the card's top line is the registration (as TALLY Spotter), never the callsign or the hex;
+        // no known registration = no top line
+        let reg = p.registration ? p.registration.trim() : '';
+        let op = (typeof tallyFlightOp === 'function' && tallyFlightOp(p)) || '';
+        let line2 = [p.icaoType || '', op].filter(Boolean).join(' · ');
+        c.querySelector('.oh_tag').textContent = pk.tag;
+        let csEl = c.querySelector('.oh_cs');
+        csEl.textContent = reg;
+        csEl.style.display = reg ? '' : 'none';
+        c.querySelector('.oh_op').textContent = line2;
+        c.querySelector('.oh_dist').textContent = format_distance_long(p.sitedist, DisplayUnits);
+        c.querySelector('.oh_alt').textContent = format_altitude_long(adjust_baro_alt(p.altitude), 0, DisplayUnits);
+    }
+}
 
 // TALLY 1090 build 3b: tells the stylesheet how tall the right-hand button column is,
 // so the layers button can sit just below it.
