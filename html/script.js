@@ -9713,6 +9713,7 @@ function tallyCategoryCounts() {
         let a = txt('dump1090_total_ac');
         ac.textContent = (a && a !== 'n/a') ? a : '0';
         tallyCategoryCounts();
+        tallyOverhead();
         let dataNow = (typeof now !== 'undefined') ? now : 0;
         if (dataNow !== lastNow) { lastNow = dataNow; if (dataNow) lastChange = Date.now(); }
         live.classList.toggle('on', lastChange > 0 && (Date.now() - lastChange) < 10000);
@@ -9740,6 +9741,49 @@ function tallyCategoryCounts() {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
 })();
+
+// TALLY 1090 build 6a: overhead strip. A row of small cards along the foot of the map, one per
+// plane nearest TALLY STATION, nearest first. Edge colour = TALLY ART category. Tap a card to open
+// that plane's details. Hides with the top bar (its x), so the bar's switch covers both.
+function tallyOverhead() {
+    let strip = document.getElementById('tally_overhead');
+    if (!strip || typeof g === 'undefined' || !g.planesOrdered) return;
+    let room = strip.clientWidth;
+    if (!room) return;
+    let n = Math.max(1, Math.min(8, Math.floor((room + 6) / 156)));
+    let list = [];
+    for (let i = 0; i < g.planesOrdered.length; ++i) {
+        let p = g.planesOrdered[i];
+        if (p.visible && p.position && p.sitedist != null) list.push(p);
+    }
+    list.sort(function (a, b) { return a.sitedist - b.sitedist; });
+    list = list.slice(0, n);
+    while (strip.children.length < n) {
+        let c = document.createElement('div');
+        c.className = 'tally_oh_card';
+        c.innerHTML = '<span class="oh_cs"></span><span class="oh_op"></span><span class="oh_nums"><b class="oh_dist"></b><b class="oh_alt"></b></span>';
+        c.addEventListener('click', function () {
+            if (c.dataset.hex && typeof selectPlaneByHex === 'function') selectPlaneByHex(c.dataset.hex, {follow: false});
+        });
+        strip.appendChild(c);
+    }
+    for (let i = 0; i < strip.children.length; ++i) {
+        let c = strip.children[i];
+        let p = list[i];
+        if (!p) { c.style.display = 'none'; c.dataset.hex = ''; continue; }
+        c.style.display = '';
+        c.dataset.hex = p.icao;
+        c.classList.toggle('sel', !!p.selected);
+        c.style.setProperty('--k', (typeof TALLY_CAT_HEX !== 'undefined' && TALLY_CAT_HEX[tallyClassify(p)]) || '#8FA0C4');
+        let cs = (p.flight && p.flight.trim()) ? p.flight.trim() : (p.registration || p.icao.toUpperCase());
+        let op = (typeof tallyFlightOp === 'function' && tallyFlightOp(p)) || '';
+        let line2 = [p.icaoType || '', op].filter(Boolean).join(' · ') || p.registration || '';
+        c.querySelector('.oh_cs').textContent = cs;
+        c.querySelector('.oh_op').textContent = line2;
+        c.querySelector('.oh_dist').textContent = format_distance_long(p.sitedist, DisplayUnits);
+        c.querySelector('.oh_alt').textContent = format_altitude_long(adjust_baro_alt(p.altitude), 0, DisplayUnits);
+    }
+}
 
 // TALLY 1090 build 3b: tells the stylesheet how tall the right-hand button column is,
 // so the layers button can sit just below it.
