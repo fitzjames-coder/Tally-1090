@@ -5391,7 +5391,7 @@ function toggleExtendedLabels(options) {
     if (!options.noIncrement) {
         g.extendedLabels++;
     }
-    g.extendedLabels %= TALLY_LABEL_LEVELS;   // TALLY 1090 5d: five steps, not tar1090's four
+    g.extendedLabels %= tallyLabelLevels();   // TALLY 1090 5d: five steps, not tar1090's four
     //console.log(extendedLabels);
     loStore['extendedLabels'] = g.extendedLabels;
     for (let key in g.planesOrdered) {
@@ -9514,7 +9514,8 @@ function tallySetCatColours(on) {
 // 0 logo only (callsign if no logo), 1 + callsign, 2 + speed and height, 3 + reg and type, 4 + wind.
 // Tags are drawn as small TALLY cards: deep navy, thin amber edge, cream text, the logo on a cream plate.
 // Logos are TALLY ART's set on TALLY STATION (/showcase/logos), never in the repo.
-const TALLY_LABEL_LEVELS = 5;
+// a function, not a const: tar1090 restores the saved O step during start-up, before this line runs
+function tallyLabelLevels() { return 5; }
 let tallyMapLogos = true;
 const tallyMissingLogos = {};   // codes with no logo in TALLY ART's set: asked once, never again
 const tallyLogoImgs = {};
@@ -9542,7 +9543,8 @@ function tallyClean(t) {
     return String(t == null ? '' : t).replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 function tallyTagSpec(p, callsign, speedString, altString) {
-    let lvl = ((parseInt(g.extendedLabels) || 0) % TALLY_LABEL_LEVELS + TALLY_LABEL_LEVELS) % TALLY_LABEL_LEVELS;
+    let n = tallyLabelLevels();
+    let lvl = ((parseInt(g.extendedLabels) || 0) % n + n) % n;
     let code = null;
     if (tallyMapLogos && !p.tallyDbMil && tallyFlightOp(p)) {
         code = tallyOpCode(p);
