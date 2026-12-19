@@ -1169,6 +1169,11 @@ body.tally_tb_hidden #tally_tb_show { display: block; }
   letter-spacing: 0.16em; color: rgba(240, 154, 31, 0.85); }
 #selected_infoblock .tally_sel_tiles .tt_v { font: 500 calc(15px * var(--SCALE))/1.1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color: #F5E8D8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ---- TALLY 1090 build 4e: See on FlightAware button on the details card ---- */
+#selected_infoblock .tally_fa_btn { display: block; margin: calc(2px * var(--SCALE)) calc(6px * var(--SCALE)) calc(6px * var(--SCALE));
+  padding: calc(8px * var(--SCALE)); border-radius: 8px; background: #F09A1F; color: #0D2049; text-align: center; text-decoration: none;
+  font: 600 calc(12px * var(--SCALE))/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em; }
+#selected_infoblock .tally_fa_btn:hover { background: #F5E8D8; }
 #selected_infoblock .infoblockCloseBox { z-index: 5; }
 #selected_infoblock #photo_container { height: auto !important; }
 #selected_infoblock #selected_photo { width: 100% !important; }
