@@ -1214,7 +1214,7 @@ body.tally_cat_colours #altitude_chart { display: none !important; }
 #tally_overhead { position: absolute; z-index: 2; display: flex; gap: 6px; overflow: hidden; pointer-events: none;
   left: calc(8px + var(--TALLY_INFO_W, 0px)); right: calc(70px * var(--SCALE) + var(--TALLY_LIST_W, 0px));
   bottom: calc(62px * var(--SCALE)); }
-#tally_overhead .tally_oh_card { pointer-events: auto; cursor: pointer; flex: 0 0 150px; box-sizing: border-box;
+#tally_overhead .tally_oh_card { pointer-events: auto; cursor: pointer; flex: 0 0 150px; width: 150px; min-width: 0; box-sizing: border-box;
   display: flex; flex-direction: column; gap: 2px; padding: 6px 8px 6px 9px; border-radius: 8px;
   background: color-mix(in srgb, #0D2049 88%, transparent); color: #F5E8D8;
   border: 1px solid rgba(240, 154, 31, 0.35); border-left: 4px solid var(--k, #8FA0C4); -webkit-tap-highlight-color: transparent; }
@@ -1227,4 +1227,7 @@ body.tally_cat_colours #altitude_chart { display: none !important; }
   font: 500 calc(11px * var(--SCALE))/1.1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 #tally_overhead .oh_nums b { font-weight: 500; color: #F09A1F; white-space: nowrap; }
 #tally_overhead .oh_nums .oh_alt { color: #F5E8D8; }
+#tally_overhead .oh_top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+#tally_overhead .oh_tag { margin-left: auto; white-space: nowrap; font: 600 calc(9px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.16em; color: #F09A1F; }
 body.tally_tb_hidden #tally_overhead { display: none; }

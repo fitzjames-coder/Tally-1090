@@ -9750,18 +9750,28 @@ function tallyOverhead() {
     if (!strip || typeof g === 'undefined' || !g.planesOrdered) return;
     let room = strip.clientWidth;
     if (!room) return;
-    let n = Math.max(1, Math.min(8, Math.floor((room + 6) / 156)));
+    // fixed order: CLOSEST, FURTHEST, HIGHEST - as many as fit (2 on an upright phone, 3 on wider screens)
+    let n = Math.max(1, Math.min(3, Math.floor((room + 6) / 156)));
     let list = [];
     for (let i = 0; i < g.planesOrdered.length; ++i) {
         let p = g.planesOrdered[i];
         if (p.visible && p.position && p.sitedist != null) list.push(p);
     }
-    list.sort(function (a, b) { return a.sitedist - b.sitedist; });
-    list = list.slice(0, n);
-    while (strip.children.length < n) {
+    let picks = [];
+    let used = {};
+    function take(tag, better) {
+        let best = null;
+        for (let p of list) if (!used[p.icao] && better(p) !== null && (best === null || better(p) > better(best))) best = p;
+        if (best) { used[best.icao] = true; picks.push({tag: tag, p: best}); }
+    }
+    take('CLOSEST', function (p) { return -p.sitedist; });
+    take('FURTHEST', function (p) { return p.sitedist; });
+    take('HIGHEST', function (p) { return (typeof p.altitude === 'number') ? p.altitude : null; });
+    picks = picks.slice(0, n);
+    while (strip.children.length < 3) {
         let c = document.createElement('div');
         c.className = 'tally_oh_card';
-        c.innerHTML = '<span class="oh_cs"></span><span class="oh_op"></span><span class="oh_nums"><b class="oh_dist"></b><b class="oh_alt"></b></span>';
+        c.innerHTML = '<span class="oh_top"><span class="oh_cs"></span><span class="oh_tag"></span></span><span class="oh_op"></span><span class="oh_nums"><b class="oh_dist"></b><b class="oh_alt"></b></span>';
         c.addEventListener('click', function () {
             if (c.dataset.hex && typeof selectPlaneByHex === 'function') selectPlaneByHex(c.dataset.hex, {follow: false});
         });
@@ -9769,8 +9779,9 @@ function tallyOverhead() {
     }
     for (let i = 0; i < strip.children.length; ++i) {
         let c = strip.children[i];
-        let p = list[i];
-        if (!p) { c.style.display = 'none'; c.dataset.hex = ''; continue; }
+        let pk = picks[i];
+        if (!pk) { c.style.display = 'none'; c.dataset.hex = ''; continue; }
+        let p = pk.p;
         c.style.display = '';
         c.dataset.hex = p.icao;
         c.classList.toggle('sel', !!p.selected);
@@ -9780,6 +9791,7 @@ function tallyOverhead() {
         let reg = p.registration ? p.registration.trim() : '';
         let op = (typeof tallyFlightOp === 'function' && tallyFlightOp(p)) || '';
         let line2 = [p.icaoType || '', op].filter(Boolean).join(' · ');
+        c.querySelector('.oh_tag').textContent = pk.tag;
         let csEl = c.querySelector('.oh_cs');
         csEl.textContent = reg;
         csEl.style.display = reg ? '' : 'none';
