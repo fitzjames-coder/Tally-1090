@@ -3900,6 +3900,19 @@ function refreshSelected() {
         jQuery('#tally_sel_climb_unit').updateText(vsUnit === 'ft/min' ? 'fpm' : vsUnit);
         jQuery('#tally_sel_climb').updateText(dir === 'level' ? 'level' : (dir === '' ? 'n/a' : format_vert_rate_brief(Math.abs(vr), DisplayUnits)));
     }
+    // TALLY 1090 4e: "See on FlightAware" opens this flight's own FlightAware page in a new tab.
+    // A plain link, the same address tar1090's own FlightAware links use: no key, no lookup, no cost.
+    {
+        let fa = document.getElementById('tally_sel_fa');
+        let hex = selected.icao || '';
+        let ok = hex.length > 0 && hex[0] !== '~' && hex !== '000000';
+        let href = ok ? 'https://flightaware.com/live/modes/' + hex
+            + ((selected.flight && selected.flight.trim()) ? '/ident/' + selected.flight.trim() : '') + '/redirect' : '';
+        if (fa && fa.getAttribute('href') !== href) {
+            if (href) fa.setAttribute('href', href); else fa.removeAttribute('href');
+            fa.style.display = ok ? '' : 'none';
+        }
+    }
     jQuery('#selected_rssi1').updateText(selected.rssi != null ? selected.rssi.toFixed(1) : "n/a");
     if (
         ((selected.messages == undefined && selected.receiverCount) || (globeIndex && binCraft))
