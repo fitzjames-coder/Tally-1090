@@ -9917,3 +9917,32 @@ window.addEventListener('resize', function () { if (typeof tallyFitBar === 'func
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
 })();
+
+// TALLY 1090 build 8a: start and stop guide. The ? button under the cog opens guide.html
+// over the map. It only shows text; it starts and stops nothing, on any face.
+(function () {
+    function start() {
+        let btn = document.getElementById('tally_guide_btn');
+        let wrap = document.getElementById('tally_guide');
+        let frame = document.getElementById('tally_guide_frame');
+        let close = document.getElementById('tally_guide_close');
+        if (!btn || !wrap || !frame || !close) return;
+        function set(open) {
+            if (open && !frame.getAttribute('src')) frame.setAttribute('src', 'guide.html');
+            wrap.classList.toggle('open', open);
+            btn.classList.toggle('activeButton', open);
+            btn.classList.toggle('inActiveButton', !open);
+        }
+        btn.addEventListener('click', function () { set(!wrap.classList.contains('open')); });
+        close.addEventListener('click', function () { set(false); });
+        wrap.addEventListener('click', function (e) { if (e.target === wrap) set(false); });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && wrap.classList.contains('open')) set(false);
+        });
+        window.addEventListener('message', function (e) {
+            if (e.origin === window.location.origin && e.data === 'tally-guide-close') set(false);
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();

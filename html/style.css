@@ -1236,3 +1236,14 @@ body.tally_cat_colours #altitude_chart { display: none !important; }
 #tally_overhead .oh_tag { margin-left: auto; white-space: nowrap; font: 600 calc(9px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   letter-spacing: 0.16em; color: #F09A1F; }
 body.tally_tb_hidden #tally_overhead { display: none; }
+
+/* TALLY 1090 build 8a: start and stop guide, opened by the ? button under the cog */
+#tally_guide { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 10000;
+  background: rgba(13, 32, 73, 0.55); align-items: center; justify-content: center; padding: 10px; box-sizing: border-box; }
+#tally_guide.open { display: flex !important; }
+#tally_guide_panel { position: relative; width: 100%; max-width: 580px; height: 100%; max-height: 760px;
+  background: #0D2049; border: 1px solid #F09A1F; border-radius: 12px; overflow: hidden; }
+#tally_guide_frame { display: block; width: 100%; height: 100%; border: 0; background: #0D2049; }
+#tally_guide_close { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 8px;
+  border: 1px solid #F09A1F; background: #163973; color: #F5E8D8; font-size: 15px; line-height: 1; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; }
