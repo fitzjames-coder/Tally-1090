@@ -25,6 +25,7 @@
 
   <body>
     <!-- TALLY 1090 8a: the guide opens over the map; guide.html is loaded on first open -->
+    <div id="tally_pin_layer" style="display: none" aria-label="Tap the map where you stand"><div id="tally_pin_hint">Tap the map where you stand <button type="button" id="tally_pin_cancel">Cancel</button></div></div>
     <div id="tally_guide" style="display: none" aria-label="Start and stop guide">
       <div id="tally_guide_panel">
         <button id="tally_guide_close" type="button" title="Close" aria-label="Close guide">&#x2715;</button>
@@ -808,6 +809,9 @@
             <div id="settingsCog" class="svgButton settingsCog"></div>
             <!-- TALLY 1090 8a: start and stop guide, same on every face -->
             <div id="tally_guide_btn" title="Start and stop guide" class="button inActiveButton"><span class="buttonText">?</span></div>
+            <!-- TALLY 1090 8d: my spot pin, always on, never prompts -->
+            <div id="tally_pin_btn" title="Set my spot: tap, then tap the map" class="button inActiveButton"><span class="buttonText"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></span></div>
+            <div id="tally_pin_clear" title="Clear my spot" class="button inActiveButton" style="display: none"><span class="buttonText">&#x2715;</span></div>
             <div id="L" title="Toggle (L)abels" class="button inActiveButton" onclick="toggleLabels();"><span class="buttonText">L</span></div>
             <div id="O" title="Toggle Label Extensi(O)ns" class="button inActiveButton" onclick="toggleExtendedLabels();"><span class="buttonText">O</span></div>
             <div id="K" title="Toggle Trac(K) Labels" class="button inActiveButton" onclick="toggleTrackLabels();"><span class="buttonText">K</span></div>
