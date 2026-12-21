@@ -99,6 +99,15 @@ let traceOpts = {};
 let icaoParam = null;
 let newWidth = lineWidth;
 let SiteOverride = (SiteLat != null && SiteLon != null);
+// TALLY 1090 build 8d: a spot pinned with the pin button wins over the receiver's own spot, in this browser only.
+try {
+    let tallyPin = JSON.parse(localStorage.getItem('tally_pin') || 'null');
+    if (tallyPin && Number.isFinite(tallyPin.lat) && Number.isFinite(tallyPin.lon)) {
+        SiteLat = tallyPin.lat;
+        SiteLon = tallyPin.lon;
+        SiteOverride = true;
+    }
+} catch (e) { }
 let onJumpInput = null;
 let labelFill = null;
 let blackFill = null;
@@ -9941,6 +9950,63 @@ window.addEventListener('resize', function () { if (typeof tallyFitBar === 'func
         });
         window.addEventListener('message', function (e) {
             if (e.origin === window.location.origin && e.data === 'tally-guide-close') set(false);
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+
+// TALLY 1090 build 8d: my spot pin. Tap the pin button, then tap the map where you stand.
+// The spot is kept in this browser only and the page reloads around it. The ✕ clears it,
+// back to the receiver's own spot. It never asks for GPS or any permission.
+(function () {
+    function start() {
+        let btn = document.getElementById('tally_pin_btn');
+        let clr = document.getElementById('tally_pin_clear');
+        let layer = document.getElementById('tally_pin_layer');
+        let cancel = document.getElementById('tally_pin_cancel');
+        if (!btn || !clr || !layer || !cancel) return;
+        let pinned = false;
+        try { pinned = !!localStorage.getItem('tally_pin'); } catch (e) { }
+        btn.classList.toggle('tally_pin_set', pinned);
+        clr.style.display = pinned ? '' : 'none';
+        function set(open) {
+            layer.classList.toggle('open', open);
+            btn.classList.toggle('activeButton', open);
+            btn.classList.toggle('inActiveButton', !open);
+        }
+        function keepCenter(lat, lon) {
+            try {
+                let pre = String(window.location.origin) + String(window.location.pathname);
+                if (lat == null) { loStore.removeItem(pre + 'CenterLat'); loStore.removeItem(pre + 'CenterLon'); }
+                else { lopaStore['CenterLat'] = lat; lopaStore['CenterLon'] = lon; }
+            } catch (e) { }
+        }
+        btn.addEventListener('click', function () { set(!layer.classList.contains('open')); });
+        cancel.addEventListener('click', function (e) { e.stopPropagation(); set(false); });
+        document.getElementById('tally_pin_hint').addEventListener('click', function (e) { e.stopPropagation(); });
+        layer.addEventListener('click', function (e) {
+            if (typeof OLMap === 'undefined' || !OLMap) { set(false); return; }
+            let px = OLMap.getEventPixel(e);
+            let sz = OLMap.getSize();
+            if (!px || !sz || px[0] < 0 || px[1] < 0 || px[0] > sz[0] || px[1] > sz[1]) return;
+            let c = OLMap.getCoordinateFromPixel(px);
+            if (!c) { set(false); return; }
+            let ll = ol.proj.toLonLat(c);
+            let lat = Math.round(ll[1] * 1e6) / 1e6;
+            let lon = Math.round(((ll[0] + 540) % 360 - 180) * 1e6) / 1e6;
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) { set(false); return; }
+            try { localStorage.setItem('tally_pin', JSON.stringify({ lat: lat, lon: lon })); } catch (err) { set(false); return; }
+            keepCenter(lat, lon);
+            window.location.reload();
+        });
+        clr.addEventListener('click', function () {
+            try { localStorage.removeItem('tally_pin'); } catch (e) { }
+            keepCenter(null);
+            window.location.reload();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && layer.classList.contains('open')) set(false);
         });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
