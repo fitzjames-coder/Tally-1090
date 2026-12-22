@@ -3577,6 +3577,7 @@ let somethingSelected = false;
 // Refresh the detail window about the plane
 function refreshSelected() {
     const selected = SelectedPlane;
+    tallyRouteLine(selected);
 
     if (!selected || !selected.nav_qnh) {
         jQuery('#altimeter_set_selected').prop("disabled", true);
@@ -10040,4 +10041,126 @@ function tallyRouteTile(id, plane) {
     val.title = (plane.routeVerbose || r) + (doubtful ? ' (route does not match where the plane is)' : '');
     tile.classList.toggle('tally_route_doubt', doubtful);
     tile.style.display = '';
+}
+
+// TALLY 1090 build 9c: route line on the map for the selected plane. Solid amber from the
+// origin airport to the plane, dashed great circle on to the destination, small airport
+// markers with their codes. Uses the airports the route lookup already returned. Nothing
+// is drawn for a doubtful "??" route, a plane with no route, or with route lookup off.
+let tallyRouteLayer = null;
+let tallyRouteKey = '';
+function tallyGreatCircle(a, b, steps) {
+    // a, b = [lon, lat] in degrees; returns [lon, lat] points along the great circle
+    const r = Math.PI / 180;
+    const p1 = a[1] * r, l1 = a[0] * r, p2 = b[1] * r, l2 = b[0] * r;
+    const x1 = Math.cos(p1) * Math.cos(l1), y1 = Math.cos(p1) * Math.sin(l1), z1 = Math.sin(p1);
+    const x2 = Math.cos(p2) * Math.cos(l2), y2 = Math.cos(p2) * Math.sin(l2), z2 = Math.sin(p2);
+    const d = Math.acos(Math.max(-1, Math.min(1, x1 * x2 + y1 * y2 + z1 * z2)));
+    if (!(d > 1e-9)) return [a.slice(), b.slice()];
+    const n = Math.max(2, Math.min(steps, Math.ceil(d / r)));
+    const out = [];
+    let prev = null;
+    for (let i = 0; i <= n; i++) {
+        const f = i / n;
+        const A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
+        const x = A * x1 + B * x2, y = A * y1 + B * y2, z = A * z1 + B * z2;
+        let lon = Math.atan2(y, x) / r;
+        const lat = Math.atan2(z, Math.sqrt(x * x + y * y)) / r;
+        // keep the line continuous across the date line
+        if (prev !== null) { while (lon - prev > 180) lon -= 360; while (lon - prev < -180) lon += 360; }
+        prev = lon;
+        out.push([lon, lat]);
+    }
+    return out;
+}
+function tallyCrossTrack(a, b, p) {
+    // rough distance (degrees) from point p to the great circle leg a-b, used to pick the leg the plane is on
+    const pts = tallyGreatCircle(a, b, 64);
+    let best = Infinity;
+    for (const q of pts) {
+        let dl = Math.abs(q[0] - p[0]); if (dl > 180) dl = 360 - dl;
+        const dx = dl * Math.cos(p[1] * Math.PI / 180), dy = q[1] - p[1];
+        best = Math.min(best, dx * dx + dy * dy);
+    }
+    return best;
+}
+function tallyRouteLine(plane) {
+    if (typeof OLMap === 'undefined' || !OLMap || typeof ol === 'undefined') return;
+    let aps = null;
+    if (plane && plane.visible !== false && useRouteAPI && plane.position && plane.name && plane.routeString &&
+        String(plane.routeString).indexOf('??') !== 0 && typeof g !== 'undefined' && g.route_cache) {
+        const route = g.route_cache[normalized_callsign(plane.name)];
+        if (route && route.plausible !== false && Array.isArray(route._airports) && route._airports.length >= 2) {
+            aps = route._airports.filter(function (x) { return x && Number.isFinite(+x.lat) && Number.isFinite(+x.lon); });
+            if (aps.length < 2) aps = null;
+        }
+    }
+    const key = aps ? plane.icao + '|' + aps.map(function (x) { return x.icao || x.iata; }).join('-') + '|' +
+        plane.position[0].toFixed(3) + ',' + plane.position[1].toFixed(3) : '';
+    if (key === tallyRouteKey) return;
+    tallyRouteKey = key;
+    if (!tallyRouteLayer) {
+        if (!aps) return;
+        tallyRouteLayer = new ol.layer.Vector({
+            name: 'tallyRoute', source: new ol.source.Vector(), zIndex: 140, renderOrder: null,
+        });
+        OLMap.addLayer(tallyRouteLayer);
+    }
+    const src = tallyRouteLayer.getSource();
+    src.clear(true);
+    if (!aps) return;
+    const P = [plane.position[0], plane.position[1]];
+    const ll = aps.map(function (x) { return [+x.lon, +x.lat]; });
+    // which leg is the plane flying? (only matters for multi-stop routes)
+    let leg = 0;
+    if (ll.length > 2) {
+        let best = Infinity;
+        for (let i = 0; i < ll.length - 1; i++) {
+            const d = tallyCrossTrack(ll[i], ll[i + 1], P);
+            if (d < best) { best = d; leg = i; }
+        }
+    }
+    function proj(pts) { return pts.map(function (q) { return ol.proj.fromLonLat(q); }); }
+    function joinTo(prevPts, pts) {
+        // shift a leg by whole turns so it carries on from where the last one ended
+        if (!prevPts.length) return pts;
+        const last = prevPts[prevPts.length - 1][0];
+        let off = 0; while (pts[0][0] + off - last > 180) off -= 360; while (pts[0][0] + off - last < -180) off += 360;
+        return pts.map(function (q) { return [q[0] + off, q[1]]; });
+    }
+    let flown = [], ahead = [];
+    for (let i = 0; i < ll.length - 1; i++) {
+        if (i < leg) flown = flown.concat(joinTo(flown, tallyGreatCircle(ll[i], ll[i + 1], 96)));
+        else if (i === leg) {
+            flown = flown.concat(joinTo(flown, tallyGreatCircle(ll[i], P, 96)));
+            ahead = ahead.concat(joinTo(flown, tallyGreatCircle(P, ll[i + 1], 96)));
+        } else ahead = ahead.concat(joinTo(ahead, tallyGreatCircle(ll[i], ll[i + 1], 96)));
+    }
+    const amber = '#F09A1F';
+    const solid = new ol.style.Style({ stroke: new ol.style.Stroke({ color: amber, width: 2.5 }) });
+    const dashed = new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(240, 154, 31, 0.85)', width: 2, lineDash: [7, 6] }) });
+    const feats = [];
+    if (flown.length > 1) { const f = new ol.Feature(new ol.geom.LineString(proj(flown))); f.setStyle(solid); feats.push(f); }
+    if (ahead.length > 1) { const f = new ol.Feature(new ol.geom.LineString(proj(ahead))); f.setStyle(dashed); feats.push(f); }
+    // airport markers, placed on the same world copy as the line
+    const all = flown.concat(ahead);
+    aps.forEach(function (x, i) {
+        let lon = +x.lon;
+        if (all.length) {
+            let near = all[0][0], bd = Infinity;
+            for (const q of all) { const d = Math.abs(q[1] - x.lat) + Math.abs(((q[0] - lon) % 360 + 540) % 360 - 180); if (d < bd) { bd = d; near = q[0]; } }
+            while (lon - near > 180) lon -= 360; while (lon - near < -180) lon += 360;
+        }
+        const f = new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat([lon, +x.lat])));
+        f.setStyle(new ol.style.Style({
+            image: new ol.style.Circle({ radius: 5, fill: new ol.style.Fill({ color: '#0D2049' }), stroke: new ol.style.Stroke({ color: amber, width: 2 }) }),
+            text: new ol.style.Text({
+                text: String(x.iata || x.icao || ''), offsetY: -14,
+                font: '600 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+                fill: new ol.style.Fill({ color: '#F5E8D8' }), stroke: new ol.style.Stroke({ color: '#0D2049', width: 3 }),
+            }),
+        }));
+        feats.push(f);
+    });
+    src.addFeatures(feats);
 }
