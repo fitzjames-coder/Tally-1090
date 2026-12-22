@@ -1228,6 +1228,12 @@ body.tally_cat_colours #altitude_chart { display: none !important; }
   letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tally_overhead .oh_op { font-size: calc(10px * var(--SCALE)); color: rgba(245, 232, 216, 0.72); letter-spacing: 0.04em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* build 9b: line 2 is type and airline, then the route; the airline name gives way first */
+#tally_overhead .oh_op { display: flex; align-items: baseline; gap: 5px; }
+#tally_overhead .oh_opt { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tally_overhead .oh_rt { flex: 0 1 auto; min-width: 0; max-width: 62%; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: calc(11px * var(--SCALE)); line-height: 1; color: #F09A1F; letter-spacing: 0.02em; }
+#tally_overhead .oh_rt.oh_rt_doubt { color: #8FA0C4; }
 #tally_overhead .oh_nums { display: flex; justify-content: space-between; gap: 6px;
   font: 500 calc(11px * var(--SCALE))/1.1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 #tally_overhead .oh_nums b { font-weight: 500; color: #F09A1F; white-space: nowrap; }

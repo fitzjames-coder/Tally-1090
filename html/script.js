@@ -9817,7 +9817,7 @@ function tallyOverhead() {
     while (strip.children.length < 3) {
         let c = document.createElement('div');
         c.className = 'tally_oh_card';
-        c.innerHTML = '<span class="oh_top"><span class="oh_cs"></span><span class="oh_tag"></span></span><span class="oh_op"></span><span class="oh_nums"><b class="oh_dist"></b><b class="oh_alt"></b></span>';
+        c.innerHTML = '<span class="oh_top"><span class="oh_cs"></span><span class="oh_tag"></span></span><span class="oh_op"><span class="oh_opt"></span><span class="oh_rt"></span></span><span class="oh_nums"><b class="oh_dist"></b><b class="oh_alt"></b></span>';
         c.addEventListener('click', function () {
             if (c.dataset.hex && typeof selectPlaneByHex === 'function') selectPlaneByHex(c.dataset.hex, {follow: false});
         });
@@ -9841,7 +9841,14 @@ function tallyOverhead() {
         let csEl = c.querySelector('.oh_cs');
         csEl.textContent = reg;
         csEl.style.display = reg ? '' : 'none';
-        c.querySelector('.oh_op').textContent = line2;
+        c.querySelector('.oh_opt').textContent = line2;
+        // build 9b: the route at the end of line 2, plain amber; a doubtful "??" route is muted
+        let rt = (useRouteAPI && p.routeString) ? String(p.routeString).replace(/\s*\n\s*/g, ' ').trim() : '';
+        let rtEl = c.querySelector('.oh_rt');
+        let doubt = rt.indexOf('??') === 0;
+        rtEl.textContent = rt;
+        rtEl.style.display = rt ? '' : 'none';
+        rtEl.classList.toggle('oh_rt_doubt', doubt);
         c.querySelector('.oh_dist').textContent = format_distance_long(p.sitedist, DisplayUnits);
         c.querySelector('.oh_alt').textContent = format_altitude_long(adjust_baro_alt(p.altitude), 0, DisplayUnits);
     }
