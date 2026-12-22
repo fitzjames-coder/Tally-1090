@@ -98,6 +98,10 @@ let traceDateString = null;
 let traceOpts = {};
 let icaoParam = null;
 let newWidth = lineWidth;
+// TALLY 1090 build 9a: route lookup on by default (adsb.im, free, no key). Set here, not in
+// config.js, because each machine keeps its own config.js. The "Lookup route" switch in the cog
+// still turns it off per browser.
+useRouteAPI = true;
 let SiteOverride = (SiteLat != null && SiteLon != null);
 // TALLY 1090 build 8d: a spot pinned with the pin button wins over the receiver's own spot, in this browser only.
 try {
