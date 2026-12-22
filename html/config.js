@@ -358,6 +358,8 @@ HideCols = [
 
 // get flight route from routeApi service default setting (toggle via settings checkbox)
 // useRouteAPI = false;
+// TALLY 1090 9a: route lookup on by default (adsb.im, free, no key); the "Lookup route" switch in the cog still turns it off per browser
+useRouteAPI = true;
 // configure route display, possible values: iata, icao, city (can use multiple like this: iata+city)
 // routeDisplay = 'iata';
 // which routeApi service to use
