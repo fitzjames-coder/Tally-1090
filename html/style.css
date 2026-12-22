@@ -1272,3 +1272,10 @@ body.tally_tb_hidden #tally_overhead { display: none; }
 .tally_route_tile { grid-column: 1 / -1; }
 #selected_infoblock .tally_route_tile .tt_v, #highlighted_infoblock .tally_route_tile .tt_v { color: #F09A1F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; width: 0; min-width: 100%; }
 #selected_infoblock .tally_route_tile.tally_route_doubt .tt_v, #highlighted_infoblock .tally_route_tile.tally_route_doubt .tt_v { color: #8FA0C4; }
+
+/* TALLY 1090 build 9d: touch first - a tapped floating card takes taps and shows a MORE button */
+#highlighted_infoblock.tally_tap { pointer-events: auto !important; -webkit-tap-highlight-color: transparent; }
+#highlighted_infoblock .tally_hl_more { display: none; }
+#highlighted_infoblock.tally_tap .tally_hl_more { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: calc(9px * var(--SCALE)) 0;
+  border: 0; border-top: 1px solid rgba(240, 154, 31, 0.35); background: rgba(240, 154, 31, 0.12); color: #F09A1F; cursor: pointer;
+  font: 600 calc(12px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.16em; }

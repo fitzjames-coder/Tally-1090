@@ -2763,6 +2763,9 @@ function ol_map_init() {
     });
 
     OLMap.on(['click', 'dblclick'], function(evt) {
+        // TALLY 1090 build 9d: a finger (or pen) tap is handled touch first, see tallyTapMap
+        const tallyPT = evt.originalEvent && evt.originalEvent.pointerType;
+        const tallyTouch = (tallyPT === 'touch' || tallyPT === 'pen');
         let trailHex = null;
         let trailTS = null;
         let planeHex = null;
@@ -2841,6 +2844,11 @@ function ol_map_init() {
         }
 
         const dblclick = (evt.type === 'dblclick') && !showTrace;
+
+        if (tallyTouch && !showTrace && tallyTapMap(evt.type, planeHex)) {
+            evt.stopPropagation();
+            return;
+        }
 
         if (showTrace && trailTS) {
             planeHex = null;
@@ -5991,7 +5999,7 @@ function checkPointermove() {
         OLMap.on('pointermove', onPointermove);
     } else {
         OLMap.un('pointermove', onPointermove);
-        removeHighlight();
+        if (!tallyTapHex) removeHighlight(); // TALLY 1090 9d: a tapped card stays open while zooming
     }
 }
 
@@ -6217,6 +6225,10 @@ function mapRefresh(redraw) {
 }
 
 function onPointermove(evt) {
+    // TALLY 1090 build 9d: finger drags never move the hover card; a real mouse takes it back over
+    const tallyPT = evt.originalEvent && evt.originalEvent.pointerType;
+    if (tallyPT === 'touch' || tallyPT === 'pen') return;
+    if (tallyTapHex) tallyTapClear(true);
     //clearTimeout(pointerMoveTimeout);
     //pointerMoveTimeout = setTimeout(highlight(evt), 100);
     highlight(evt);
@@ -10164,3 +10176,55 @@ function tallyRouteLine(plane) {
     });
     src.addFeatures(feats);
 }
+
+// TALLY 1090 build 9d: touch first. On a touchscreen, tapping a plane on the map opens the small
+// floating card (the mouse-over look). Tapping the same plane again, the card itself, or its
+// MORE button opens the big left panel. Tapping empty map closes the card. A mouse works as before.
+var tallyTapHex = null;
+function tallyTapShow(hex) {
+    const plane = g.planes[hex];
+    if (!plane) return;
+    tallyTapHex = hex;
+    HighlightedPlane = plane;
+    const box = document.getElementById('highlighted_infoblock');
+    if (box) box.classList.add('tally_tap');
+    refreshHighlighted();
+}
+function tallyTapClear(keepHighlight) {
+    tallyTapHex = null;
+    const box = document.getElementById('highlighted_infoblock');
+    if (box) box.classList.remove('tally_tap');
+    if (!keepHighlight) { HighlightedPlane = null; refreshHighlighted(); }
+}
+function tallyTapOpen() {
+    const hex = tallyTapHex;
+    tallyTapClear();
+    if (hex) selectPlaneByHex(hex, {noDeselect: true, follow: false});
+}
+// returns true when the tap was handled here
+function tallyTapMap(type, planeHex) {
+    if (type === 'dblclick') return true; // a double tap is two taps; no follow-and-zoom jump
+    const open = tallyTapHex && HighlightedPlane && HighlightedPlane.icao === tallyTapHex;
+    if (planeHex) {
+        if (open && tallyTapHex === planeHex) tallyTapOpen();
+        else tallyTapShow(planeHex);
+        return true;
+    }
+    if (open) { tallyTapClear(); return true; } // first empty tap only closes the small card
+    if (tallyTapHex) tallyTapClear(); // the card was already closed elsewhere: forget it
+    return false; // empty tap with no small card: as before (closes the big panel)
+}
+(function () {
+    function start() {
+        const box = document.getElementById('highlighted_infoblock');
+        if (!box) return;
+        box.addEventListener('click', function (e) {
+            if (!tallyTapHex) return;
+            e.preventDefault();
+            e.stopPropagation();
+            tallyTapOpen();
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
