@@ -1264,5 +1264,5 @@ body.tally_tb_hidden #tally_overhead { display: none; }
 
 /* TALLY 1090 build 9a: route tile, full width under REG and TYPE, amber like the strip cards */
 .tally_route_tile { grid-column: 1 / -1; }
-#selected_infoblock .tally_route_tile .tt_v, #highlighted_infoblock .tally_route_tile .tt_v { color: #F09A1F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#selected_infoblock .tally_route_tile .tt_v, #highlighted_infoblock .tally_route_tile .tt_v { color: #F09A1F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; width: 0; min-width: 100%; }
 #selected_infoblock .tally_route_tile.tally_route_doubt .tt_v, #highlighted_infoblock .tally_route_tile.tally_route_doubt .tt_v { color: #8FA0C4; }
