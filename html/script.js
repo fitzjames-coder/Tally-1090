@@ -98,6 +98,10 @@ let traceDateString = null;
 let traceOpts = {};
 let icaoParam = null;
 let newWidth = lineWidth;
+// TALLY 1090 build 9a: route lookup on by default (adsb.im, free, no key). Set here, not in
+// config.js, because each machine keeps its own config.js. The "Lookup route" switch in the cog
+// still turns it off per browser.
+useRouteAPI = true;
 let SiteOverride = (SiteLat != null && SiteLon != null);
 // TALLY 1090 build 8d: a spot pinned with the pin button wins over the receiver's own spot, in this browser only.
 try {
@@ -3762,6 +3766,7 @@ function refreshSelected() {
             jQuery('#selected_route').updateText('n/a');
         }
     }
+    tallyRouteTile('tally_sel_route', selected);
 
     let magResult = null;
 
@@ -4116,6 +4121,7 @@ function refreshHighlighted() {
             jQuery('#highlighted_route').updateText('n/a');
         }
     }
+    tallyRouteTile('tally_hl_route', highlighted);
 
     jQuery('#highlighted_source').text(format_data_source(highlighted.getDataSource()));
 
@@ -10012,3 +10018,19 @@ window.addEventListener('resize', function () { if (typeof tallyFitBar === 'func
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
 })();
+
+// TALLY 1090 build 9a: the from-to route as a tile in the card's top block and on the floating card.
+// Shown only when the route service found one; a route that doesn't match where the plane is
+// keeps tar1090's "??" in front and is drawn muted.
+function tallyRouteTile(id, plane) {
+    let tile = document.getElementById(id + '_tile');
+    let val = document.getElementById(id);
+    if (!tile || !val) return;
+    let r = (useRouteAPI && plane && plane.routeString) ? String(plane.routeString).replace(/\s*\n\s*/g, ' ') : '';
+    if (!r) { tile.style.display = 'none'; return; }
+    let doubtful = r.indexOf('??') === 0;
+    if (val.textContent !== r) val.textContent = r;
+    val.title = (plane.routeVerbose || r) + (doubtful ? ' (route does not match where the plane is)' : '');
+    tile.classList.toggle('tally_route_doubt', doubtful);
+    tile.style.display = '';
+}
