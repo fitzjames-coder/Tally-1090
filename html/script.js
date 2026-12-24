@@ -10373,9 +10373,10 @@ var tallySantaHit = function () { return false; };
         OLMap.on('postrender', function () { if (tallySantaOn) place(); });
     }
     function size() {
-        const m = OLMap.getSize() || [390, 400], open = panel.classList.contains('open');
+        const open = panel.classList.contains('open');
         const free = room().right - (open ? panel.offsetLeft + panel.offsetWidth : 0) - 10;
-        return Math.max(70, Math.min(free, m[0] < 500 ? 135 : 165));
+        // three times an airliner, and it follows the planes' own size; 25.5 px is an airliner at size 1
+        return Math.max(60, Math.min(free, Math.max(80, 3 * 25.5 * iconSize)));
     }
     // a phone on its side: no height for the card under him, so it stands on the left
     function low(r) { return r.h - 8 - r.top - 60 < card.offsetHeight; }
@@ -10442,30 +10443,33 @@ var tallySantaHit = function () { return false; };
         return { h: m[1], right: m[0] - list - 48, top: bar && bar.offsetHeight ? bar.offsetTop + bar.offsetHeight + 8 : 8 };
     }
     function aim(res) {
-        const r = room(), m = OLMap.getSize(), open = panel.classList.contains('open');
-        const beside = !open && low(r), left = open ? panel.offsetLeft + panel.offsetWidth : beside ? 16 + card.offsetWidth : 8;
+        const r = room(), m = OLMap.getSize(), open = panel.classList.contains('open'), small = card.classList.contains('open');
+        const beside = small && low(r), left = open ? panel.offsetLeft + panel.offsetWidth : beside ? 16 + card.offsetWidth : 8;
         const tx = (left + Math.max(left, r.right)) / 2;
-        const ty = open ? r.h / 2 : beside ? (r.top + r.h) / 2 : r.top + 24 + Math.max(0, (r.h - 8 - r.top - 60 - card.offsetHeight) / 2);
+        const ty = open ? r.h / 2 : beside || !small ? (r.top + r.h) / 2 : r.top + 24 + Math.max(0, (r.h - 8 - r.top - 60 - card.offsetHeight) / 2);
         const c = here(), top = WORLD / 2;
         return [c[0] + (m[0] / 2 - tx) * res, Math.max(-top, Math.min(top, c[1] - (m[1] / 2 - ty) * res))];
     }
     function place() {
-        if (!spot || panel.classList.contains('open')) return;
+        if (!spot || !card.classList.contains('open')) return;
         const p = OLMap.getPixelFromCoordinate(here());
         if (!p) return;
-        const r = room(), w = card.offsetWidth, h = card.offsetHeight;
+        const r = room(), w = card.offsetWidth, h = card.offsetHeight, gap = size() / 8 + 18;
         let x = Math.max(8, Math.min(r.right - w, p[0] - w / 2));
-        let y = p[1] + 34;
+        let y = p[1] + gap;
         if (low(r)) { x = 8; y = r.h - 8 - h; }
-        if (y + h > r.h - 8 && p[1] - 34 - h >= r.top) y = p[1] - 34 - h;
+        if (y + h > r.h - 8 && p[1] - gap - h >= r.top) y = p[1] - gap - h;
         y = Math.max(r.top, Math.min(r.h - 8 - h, y));
         card.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
     }
     tallySantaHit = function (evt) {
         if (!spot) return false;
         const p = OLMap.getPixelFromCoordinate(here()), s = size();
-        if (!p || Math.abs(evt.pixel[0] - p[0]) > s / 2 + 6 || Math.abs(evt.pixel[1] - p[1]) > s / 8 + 14) return false;
-        if (evt.type === 'click') open(true);
+        if (!p || Math.abs(evt.pixel[0] - p[0]) > s / 2 + 6 || Math.abs(evt.pixel[1] - p[1]) > s / 8 + 14) {
+            if (evt.type === 'click') show(''); // anywhere else on the map: only the sleigh stays
+            return false;
+        }
+        if (evt.type === 'click') show(card.classList.contains('open') || panel.classList.contains('open') ? 'panel' : 'card');
         return true;
     };
 
@@ -10479,8 +10483,7 @@ var tallySantaHit = function () { return false; };
         const s = where(t);
         spot = s.pos;
         draw(s);
-        card.classList.toggle('open', !SelectedPlane && !panel.classList.contains('open')); // one card at a time
-        if (panel.classList.contains('open') && SelectedPlane) { open(false); return; } // a plane was opened
+        if (SelectedPlane && (card.classList.contains('open') || panel.classList.contains('open'))) { show(''); return; } // a plane was opened
         const view = OLMap.getView();
         if (!view.getAnimating() && !view.getInteracting()) {
             const c = view.getCenter(), res = view.getResolution();
@@ -10524,11 +10527,14 @@ var tallySantaHit = function () { return false; };
             }
         }
     }
-    function open(yes) {
-        panel.classList.toggle('open', yes);
-        card.classList.toggle('open', !yes && tallySantaOn);
-        if (yes && SelectedPlane) deselectAllPlanes();
-        if (yes) pictures();
+    // 'card' the small card, 'panel' the big panel, '' only the sleigh
+    function show(what) {
+        if (what && SelectedPlane) deselectAllPlanes();
+        if (what && SelectedPlane) deselectAllPlanes(); // the first call only leaves 'all planes' when that is on
+        if (what && tallyTapHex) tallyTapClear();
+        panel.classList.toggle('open', what === 'panel');
+        card.classList.toggle('open', what === 'card');
+        if (what === 'panel') pictures();
         window.tallyInfoWidth();
         if (tallySantaOn) tick();
     }
@@ -10545,7 +10551,6 @@ var tallySantaHit = function () { return false; };
         btn.classList.add('on');
         layer.setVisible(true);
         spot = where(now()).pos;
-        card.classList.add('open');
         paint();
         v.setZoom(5.5);
         v.setCenter(aim(v.getResolution()));
@@ -10678,12 +10683,12 @@ var tallySantaHit = function () { return false; };
         pics = panel.querySelector('.ts_pics'); dots = panel.querySelector('.ts_dots');
         pics.addEventListener('scroll', marks, { passive: true });
         btn.addEventListener('click', function () { if (tallySantaOn) off(); else on(); });
-        card.querySelector('.ts_more').addEventListener('click', function () { open(true); });
-        panel.querySelector('.ts_close').addEventListener('click', function () { open(false); });
+        card.querySelector('.ts_more').addEventListener('click', function () { show('panel'); });
+        panel.querySelector('.ts_close').addEventListener('click', function () { show(''); });
         [card, panel].forEach(function (r) { r.querySelector('.ts_follow').addEventListener('click', catchUp); });
         const input = panel.querySelector('input');
         input.addEventListener('change', function () { const f = Array.from(input.files || []); input.value = ''; if (f.length) add(f); });
-        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && panel.classList.contains('open')) open(false); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && tallySantaOn) show(''); });
         setInterval(watch, 20000);
         watch();
     }
