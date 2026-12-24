@@ -10253,8 +10253,8 @@ var tallySantaHit = function () { return false; };
     const RAD = Math.PI / 180;
     const WORLD = 2 * 20037508.342789244;
     let stops = null, shift = 0, clock = 0, loading = false, lastTry = 0;
-    let btn, card, panel, pics, dots, follow = true, back = null, layer = null, icon = null, timer = null;
-    let mine = null, near = null, nearFor = '', lineFor = '', spot = null, items = [], db = null;
+    let btn, card, panel, note, pics, dots, follow = true, back = null, layer = null, east = false, timer = null;
+    let lineOn = true, fx = null, mine = null, near = null, nearFor = '', lineFor = '', spot = null, items = [], db = null;
 
     function now() { return Date.now() + clock; }
     function season(t) { const d = new Date(t); return d.getUTCMonth() === 11 && (d.getUTCDate() === 24 || d.getUTCDate() === 25); }
@@ -10367,10 +10367,11 @@ var tallySantaHit = function () { return false; };
     // ---- drawing him on the map ----
     function sleigh() {
         if (layer) return;
-        icon = new ol.Feature(new ol.geom.Point([0, 0]));
         layer = new ol.layer.Vector({ name: 'tallySanta', source: new ol.source.Vector(), zIndex: 260, renderOrder: null });
         OLMap.addLayer(layer);
         OLMap.on('postrender', function () { if (tallySantaOn) place(); });
+        fx = document.createElement('canvas'); fx.id = 'tally_santa_fx';
+        OLMap.getTargetElement().append(fx);
     }
     function size() {
         const open = panel.classList.contains('open');
@@ -10408,8 +10409,7 @@ var tallySantaHit = function () { return false; };
         while (pts[0][0] + o - x < -180) o += 360;
         return pts.map(function (q) { return [q[0] + o, q[1]]; });
     }
-    function draw(s) {
-        const feats = [], P = s.pos;
+    function route(s, P, feats) {
         // the last four legs behind him, drawn backwards from where he is now
         let x = P[0], from = P;
         for (let k = s.at ? s.i - 1 : s.i, n = 0; k >= 0 && n < 4; k--, n++) {
@@ -10422,11 +10422,11 @@ var tallySantaHit = function () { return false; };
         feats.push(line(go, true));
         feats.push(city(s.to, go[go.length - 1][0], P, true));
         if (s.at) feats.push(city(s.from, P[0], P, false));
-        const east = ((s.to.x - s.from.x + 540) % 360) - 180 > 0; // the picture faces left
-        const k = size() / 620;
-        icon.getGeometry().setCoordinates(ol.proj.fromLonLat(P));
-        icon.setStyle(new ol.style.Style({ zIndex: 10, image: new ol.style.Icon({ src: 'images/tally-santa.png', scale: [east ? -k : k, k] }) }));
-        feats.push(icon);
+    }
+    function draw(s) {
+        const feats = [], P = s.pos;
+        if (lineOn) route(s, P, feats);
+        east = ((s.to.x - s.from.x + 540) % 360) - 180 > 0; // the picture faces left
         const src = layer.getSource();
         src.clear(true);
         src.addFeatures(feats);
@@ -10472,6 +10472,103 @@ var tallySantaHit = function () { return false; };
         if (evt.type === 'click') show(card.classList.contains('open') || panel.classList.contains('open') ? 'panel' : 'card');
         return true;
     };
+
+    // ---- moving: galloping team, golden stars behind the rails, snow ----
+    // the picture sheet holds 12 steps of the gallop, one under the other
+    const SW = 660, SH = 185, STEPS = 12;
+    const sheet = new Image();
+    let flakes = [], stars = [], lastFrame = 0, slow = 0, raf = 0;
+    function rnd(i, k) { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }
+    function stamp(px, paintIt) {
+        const c = document.createElement('canvas'); c.width = c.height = px;
+        const x = c.getContext('2d'); x.translate(px / 2, px / 2); paintIt(x, px / 2);
+        return c;
+    }
+    // six arms, each with side branches; three patterns
+    function crystal(kind) {
+        return stamp(64, function (x, R) {
+            const r = R * 0.86, arms = function () {
+                for (let a = 0; a < 6; a++) {
+                    x.save(); x.rotate(a * Math.PI / 3);
+                    x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -r);
+                    for (const [at, len] of [[[0.5, 0.3], [0.76, 0.24]], [[0.62, 0.36]], [[0.36, 0.22], [0.6, 0.3], [0.82, 0.16]]][kind]) {
+                        x.moveTo(-r * len * 0.8, -r * (at + len * 0.62)); x.lineTo(0, -r * at); x.lineTo(r * len * 0.8, -r * (at + len * 0.62));
+                    }
+                    x.stroke(); x.restore();
+                }
+                if (kind === 1) { x.beginPath(); for (let a = 0; a < 7; a++) x.lineTo(Math.sin(a * Math.PI / 3) * r * 0.3, -Math.cos(a * Math.PI / 3) * r * 0.3); x.stroke(); }
+            };
+            x.lineCap = x.lineJoin = 'round';
+            x.strokeStyle = 'rgba(13,32,73,0.6)'; x.lineWidth = 8.5; arms(); // a dark edge, so white shows on a pale map
+            x.strokeStyle = '#ffffff'; x.lineWidth = 4.6; arms();
+        });
+    }
+    function star(color) {
+        return stamp(48, function (x, R) {
+            const g = x.createRadialGradient(0, 0, 0, 0, 0, R);
+            g.addColorStop(0, 'rgba(255,190,40,0.75)'); g.addColorStop(1, 'rgba(255,180,30,0)');
+            x.fillStyle = g; x.fillRect(-R, -R, 2 * R, 2 * R);
+            x.fillStyle = color; x.beginPath();
+            for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, k = R * (i % 2 ? 0.18 : 0.62); x.lineTo(Math.cos(q) * k, Math.sin(q) * k); }
+            x.closePath(); x.fill();
+        });
+    }
+    function trail(x, l, top, w, t) {
+        const k = w / SW, x1 = l + 625 * k, y1 = top + 160 * k, len = w * 0.62;
+        x.save(); x.translate(x1, y1); x.scale(1, 0.28);
+        let g = x.createRadialGradient(0, 0, 0, 0, 0, w * 0.2);
+        g.addColorStop(0, 'rgba(255,205,80,0.75)'); g.addColorStop(1, 'rgba(255,190,60,0)');
+        x.fillStyle = g; x.fillRect(-w * 0.2, -w * 0.2, w * 0.4, w * 0.4); x.restore();
+        x.lineWidth = Math.max(1.9, 5 * k);
+        for (const [dy, al] of [[-9 * k, 0.55], [0, 0.95]]) {
+            g = x.createLinearGradient(x1 - w * 0.2, 0, x1 + len, 0);
+            g.addColorStop(0, 'rgba(255,214,102,0)'); g.addColorStop(0.28, 'rgba(255,205,80,' + al + ')'); g.addColorStop(1, 'rgba(255,190,60,0)');
+            x.strokeStyle = g; x.beginPath(); x.moveTo(x1 - w * 0.2, y1 + dy);
+            x.quadraticCurveTo(x1 + len * 0.5, y1 + dy + 3 * k, x1 + len, y1 + dy + 16 * k * Math.sin(t * 1.3)); x.stroke();
+        }
+        for (let i = 0; i < 30; i++) {
+            const a = (t * 0.75 + i / 30) % 1, n = Math.floor(t * 0.75 + i / 30) % 997;
+            const r = Math.max(2.1 + 2.2 * rnd(i, n + 9), (6 + 13 * rnd(i, n + 9)) * k) * (1 - 0.4 * a) * 1.6;
+            const px = x1 - w * 0.04 + a * len * 1.1, py = y1 - 6 * k + (rnd(i, n) - 0.5) * Math.max(5 + 13 * a, (10 + 70 * a) * k) + 14 * k * a;
+            x.globalAlpha = (1 - a) * (0.55 + 0.45 * Math.sin(t * 9 + i * 2.1));
+            x.drawImage(stars[rnd(i, n + 3) > 0.45 ? 0 : 1], px - r, py - r, 2 * r, 2 * r);
+        }
+        x.globalAlpha = 1;
+    }
+    function snow(x, w, h, t) {
+        const n = Math.round(Math.min(70, w * h / 5200) * (slow > 40 ? 0.5 : 1));
+        for (let i = 0; i < n; i++) {
+            const z = rnd(i, 1), r = 4.5 + z * z * 7.5, v = 14 + z * 26;
+            const y = (rnd(i, 2) * (h + 30) + t * v) % (h + 30) - 15;
+            const px = (rnd(i, 3) * w + Math.sin(t * (0.5 + z * 0.6) + i) * (7 + 9 * z) + w * 2) % w;
+            x.save(); x.globalAlpha = 0.6 + 0.35 * z; x.translate(px, y); x.rotate(i + t * (rnd(i, 4) - 0.5) * 1.2);
+            x.drawImage(flakes[i % 3], -r, -r, 2 * r, 2 * r); x.restore();
+        }
+    }
+    function animate(ms) {
+        if (!tallySantaOn) return;
+        raf = requestAnimationFrame(animate);
+        const gap = ms - lastFrame;
+        if (gap < 30) return; // about 30 pictures a second is plenty
+        lastFrame = ms;
+        if (gap > 70 && gap < 1000) slow = Math.min(80, slow + 1); else if (slow > 0) slow -= 0.25; // a slow tablet gets less snow
+        const w = fx.clientWidth, h = fx.clientHeight, d = Math.min(2, window.devicePixelRatio || 1);
+        if (!w || !h || !spot) return;
+        if (fx.width !== Math.round(w * d) || fx.height !== Math.round(h * d)) { fx.width = Math.round(w * d); fx.height = Math.round(h * d); }
+        const x = fx.getContext('2d'), t = (ms / 1000) % 86400;
+        x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+        if (!follow && flying(now())) spot = where(now()).pos; // glide while the map stands still
+        snow(x, w, h, t); // falls behind him
+        const p = OLMap.getPixelFromCoordinate(here());
+        if (p) {
+            const sw = size() * 2160 / 2060, sh = sw * SH / SW;
+            x.save(); x.translate(p[0], p[1]); if (east) x.scale(-1, 1);
+            const l = -sw * 1100 / 2160, top = -sh * 287 / 604;
+            trail(x, l, top, sw, t);
+            if (sheet.naturalWidth) x.drawImage(sheet, 0, Math.floor(t * 14) % STEPS * SH, SW, SH, l, top, sw, sh);
+            x.restore();
+        }
+    }
 
     // ---- the cards ----
     function text(root, key, val) {
@@ -10538,7 +10635,7 @@ var tallySantaHit = function () { return false; };
         window.tallyInfoWidth();
         if (tallySantaOn) tick();
     }
-    function catchUp() { follow = true; mine = null; tick(); }
+    function catchUp() { follow = true; lineOn = true; mine = null; tick(); }
     function on() {
         if (!flying(now()) || !OLMap) return;
         const v = OLMap.getView();
@@ -10546,7 +10643,9 @@ var tallySantaHit = function () { return false; };
         back = { c: v.getCenter().slice(), z: v.getZoom() };
         if (tallyTapHex) tallyTapClear();
         toggleFollow(false);
-        tallySantaOn = true; follow = true; mine = null;
+        tallySantaOn = true; follow = true; lineOn = true; mine = null; slow = 0;
+        if (!sheet.src) { sheet.src = 'images/tally-santa-run.png'; flakes = [0, 1, 2].map(crystal); stars = ['#FFD257', '#FFF3C4'].map(star); }
+        fx.style.display = 'block'; cancelAnimationFrame(raf); raf = requestAnimationFrame(animate);
         document.body.classList.add('tally_santa_on');
         btn.classList.add('on');
         layer.setVisible(true);
@@ -10557,7 +10656,25 @@ var tallySantaHit = function () { return false; };
         tick();
         timer = setInterval(tick, 500);
     }
+    // the red button: Santa with the map following, map stands still, line gone, Santa gone
+    function press() {
+        if (!tallySantaOn) { on(); if (tallySantaOn) tell('FOLLOWING SANTA'); }
+        else if (follow) { follow = false; tick(); tell('MAP STANDS STILL'); }
+        else if (lineOn) { lineOn = false; tick(); tell('FLIGHT LINE OFF'); }
+        else off();
+    }
+    let telling = null;
+    function tell(words) {
+        note.textContent = words;
+        const b = btn.getBoundingClientRect(), m = note.parentNode.getBoundingClientRect();
+        note.style.top = Math.round(b.top - m.top + b.height / 2) + 'px';
+        note.style.right = Math.round(m.right - b.left + 8) + 'px';
+        note.classList.add('open');
+        clearTimeout(telling); telling = setTimeout(function () { note.classList.remove('open'); }, 2200);
+    }
     function off() {
+        note.classList.remove('open'); cancelAnimationFrame(raf);
+        if (fx) { fx.style.display = 'none'; fx.width = fx.height = 0; }
         clearInterval(timer); timer = null;
         panel.classList.remove('open'); card.classList.remove('open');
         window.tallyInfoWidth();
@@ -10662,7 +10779,7 @@ var tallySantaHit = function () { return false; };
         btn = document.getElementById('tally_santa_btn');
         const map = document.getElementById('map_container');
         if (!btn || !map) return;
-        const PIC = '<img src="images/tally-santa.png" alt="Santa in his sleigh with three reindeer">';
+        const PIC = '<div class="ts_run" role="img" aria-label="Santa in his sleigh with three reindeer"></div>';
         const HEAD = '<div class="ts_head"><span class="ts_cs">SANTA1</span><span class="ts_cat">SANTA</span></div><div class="ts_op"><span>FLIGHT OP</span> NORTH POLE AIR</div>';
         const LAST = '<div class="tt_tile wide"><span class="tt_k" data-s="lastk"></span><span class="tt_v" data-s="last"></span></div>';
         const NEAR = '<div class="ts_near"><span data-s="neark"></span><b data-s="near"></b></div>';
@@ -10679,10 +10796,11 @@ var tallySantaHit = function () { return false; };
             '<div class="ts_grid box">' + tile('PRESENTS DELIVERED', 'presents', 'wide') +
             '<div class="tt_tile wide"><span class="tt_k">STOPS DONE</span><span class="tt_v" data-s="stops"></span><span class="ts_bar"><span class="ts_fill"></span></span></div></div>' + NEAR +
             '<button type="button" class="ts_follow">FOLLOW SANTA</button><div class="ts_title">NEXT STOPS</div><div class="ts_next"></div>';
-        map.append(card, panel);
+        note = document.createElement('div'); note.id = 'tally_santa_note'; note.setAttribute('aria-live', 'polite');
+        map.append(card, panel, note);
         pics = panel.querySelector('.ts_pics'); dots = panel.querySelector('.ts_dots');
         pics.addEventListener('scroll', marks, { passive: true });
-        btn.addEventListener('click', function () { if (tallySantaOn) off(); else on(); });
+        btn.addEventListener('click', press);
         card.querySelector('.ts_more').addEventListener('click', function () { show('panel'); });
         panel.querySelector('.ts_close').addEventListener('click', function () { show(''); });
         [card, panel].forEach(function (r) { r.querySelector('.ts_follow').addEventListener('click', catchUp); });
