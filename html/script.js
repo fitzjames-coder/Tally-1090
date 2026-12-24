@@ -2766,6 +2766,7 @@ function ol_map_init() {
         // TALLY 1090 build 9d: a finger (or pen) tap is handled touch first, see tallyTapMap
         const tallyPT = evt.originalEvent && evt.originalEvent.pointerType;
         const tallyTouch = (tallyPT === 'touch' || tallyPT === 'pen');
+        if (tallySantaOn && tallySantaHit(evt)) { evt.stopPropagation(); return; } // build 10
         let trailHex = null;
         let trailTS = null;
         let planeHex = null;
@@ -5002,8 +5003,10 @@ function resetMap() {
             CenterLat = DefaultCenterLat;
         }
         // Reset loStore values and map settings
-        lopaStore['CenterLat'] = CenterLat
-        lopaStore['CenterLon'] = CenterLon
+        if (!tallySantaOn) { // build 10
+            lopaStore['CenterLat'] = CenterLat
+            lopaStore['CenterLon'] = CenterLon
+        }
         //lopaStore['zoomLvl']   = g.zoomLvl = DefaultZoomLvl;
 
         // Set and refresh
@@ -5952,7 +5955,7 @@ function changeZoom(init) {
     if (!init && Math.abs(g.zoomLvl-g.zoomLvlCache) < 0.4)
         return;
 
-    lopaStore['zoomLvl'] = g.zoomLvl;
+    if (!tallySantaOn) lopaStore['zoomLvl'] = g.zoomLvl;
     g.zoomLvlCache = g.zoomLvl;
 
     if (!init && showTrace)
@@ -6014,10 +6017,15 @@ function changeCenter(init) {
         return;
     }
 
-    lopaStore['CenterLon'] = CenterLon = center[0];
-    lopaStore['CenterLat'] = CenterLat = center[1];
+    CenterLon = center[0];
+    CenterLat = center[1];
+    // TALLY 1090 build 10: while following Santa the map's own spot is not overwritten
+    if (!tallySantaOn) {
+        lopaStore['CenterLon'] = CenterLon;
+        lopaStore['CenterLat'] = CenterLat;
+    }
 
-    if (!init) {
+    if (!init && !tallySantaOn) {
         updateAddressBar();
     }
 
@@ -9896,8 +9904,11 @@ function tallyOverhead() {
         let r = info.getBoundingClientRect();
         // only when the card reaches the top of the map (on small screens it sits at the bottom)
         let w = (open && r.top < 60) ? (r.right + 8) : 0;
+        let santa = document.getElementById('tally_santa_panel'); // build 10
+        if (santa && santa.offsetWidth > 0 && santa.getBoundingClientRect().top < 60) w = santa.getBoundingClientRect().right + 8;
         document.documentElement.style.setProperty('--TALLY_INFO_W', w + 'px');
     }
+    window.tallyInfoWidth = infoWidth;
     function start() {
         let info = document.getElementById('selected_infoblock');
         if (!info) return;
@@ -10224,6 +10235,462 @@ function tallyTapMap(type, planeHex) {
             e.stopPropagation();
             tallyTapOpen();
         });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+
+// TALLY 1090 build 10: Santa's sleigh. On 24 and 25 December a red Santa button appears while he
+// flies. It reads the public route behind Google's Santa Tracker (stops with their times) and works
+// out where he is from the clock. He is drawn on his own layer and is never one of the planes.
+// Your own pictures in his panel stay in this browser (IndexedDB) and are sent nowhere.
+var tallySantaOn = false;
+var tallySantaHit = function () { return false; };
+(function () {
+    const INFO = 'https://santa-api.appspot.com/info?client=web&language=en&fingerprint=&routeOffset=0&streamOffset=0';
+    const ROUTE = 'https://firebasestorage.googleapis.com/v0/b/santa-tracker-firebase.appspot.com/o/route%2Fsanta_en.json?alt=media';
+    const KEEP = 'tally_santa_route';
+    const RAD = Math.PI / 180;
+    const WORLD = 2 * 20037508.342789244;
+    let stops = null, shift = 0, clock = 0, loading = false, lastTry = 0;
+    let btn, card, panel, pics, dots, follow = true, back = null, layer = null, icon = null, timer = null;
+    let mine = null, near = null, nearFor = '', lineFor = '', spot = null, items = [], db = null;
+
+    function now() { return Date.now() + clock; }
+    function season(t) { const d = new Date(t); return d.getUTCMonth() === 11 && (d.getUTCDate() === 24 || d.getUTCDate() === 25); }
+    function arr(i) { return stops[i].a + shift; }
+    function dep(i) { return stops[i].d + shift; }
+    function flying(t) { return !!stops && t >= dep(0) && t < arr(stops.length - 1); }
+    function hhmm(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0'); }
+    function group(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009'); }
+
+    // ---- the route ----
+    function pack(j) {
+        const out = [];
+        for (const x of (j && Array.isArray(j.destinations) ? j.destinations : [])) {
+            const o = { c: String(x.city || ''), y: +(x.location && x.location.lat), x: +(x.location && x.location.lng),
+                a: +x.arrival, d: +(x.departure || x.arrival), p: +x.presentsDelivered || 0 };
+            if (!x.location || ![o.y, o.x, o.a, o.d].every(Number.isFinite)) continue;
+            if (out.length && o.a < out[out.length - 1].d) continue; // times must run forward
+            out.push(o);
+        }
+        return out.length > 10 ? out : null;
+    }
+    async function json(url) {
+        const ctl = new AbortController(), kill = setTimeout(function () { ctl.abort(); }, 30000);
+        try {
+            const r = await fetch(url, { signal: ctl.signal, credentials: 'omit' });
+            if (!r.ok) throw new Error('status ' + r.status);
+            return await r.json();
+        } finally { clearTimeout(kill); }
+    }
+    async function load() {
+        if (loading || stops) return;
+        loading = true; lastTry = Date.now();
+        const year = new Date().getUTCFullYear();
+        try {
+            let info = null, got = null;
+            try {
+                const t0 = Date.now(); info = await json(INFO);
+                if (Number.isFinite(info.now)) clock = info.now - (t0 + Date.now()) / 2;
+            } catch (e) { info = null; }
+            try { const k = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (k && k.year === year && Array.isArray(k.stops) && k.stops.length > 10) got = k.stops; } catch (e) { }
+            if (!got) {
+                let url = ROUTE;
+                if (info && info.route && typeof info.route[0] === 'string' && info.route[0].indexOf('https://firebasestorage.googleapis.com/') === 0) url = info.route[0];
+                got = pack(await json(url));
+                if (got) try { localStorage.setItem(KEEP, JSON.stringify({ year: year, stops: got })); } catch (e) { }
+            }
+            if (got) {
+                // the file can carry an older year's dates: move it to this year's takeoff
+                const first = new Date(got[0].d);
+                let takeoff = info && Number.isFinite(info.takeoff) ? info.takeoff : NaN;
+                if (!(Math.abs(takeoff - Date.UTC(year, 11, 24, 10)) < 864e5)) {
+                    takeoff = Date.UTC(year, first.getUTCMonth(), first.getUTCDate(), first.getUTCHours(), first.getUTCMinutes());
+                }
+                shift = takeoff - got[0].d;
+                stops = got;
+            }
+        } catch (e) { console.log('Santa route not loaded: ' + e); }
+        loading = false;
+        watch();
+    }
+    function watch() {
+        const t = now();
+        if (!stops && season(Date.now()) && Date.now() - lastTry > 5 * 60e3) load();
+        const up = flying(t);
+        if (btn) btn.style.display = up ? '' : 'none';
+        if (!up && tallySantaOn) off();
+    }
+
+    // ---- where he is ----
+    function vec(y, x) { return [Math.cos(y * RAD) * Math.cos(x * RAD), Math.cos(y * RAD) * Math.sin(x * RAD), Math.sin(y * RAD)]; }
+    function angle(a, b) { return Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))); }
+    function between(A, B, f) {
+        const a = vec(A.y, A.x), b = vec(B.y, B.x), w = angle(a, b);
+        if (!(w > 1e-7)) return [A.x, A.y];
+        const k = Math.sin((1 - f) * w) / Math.sin(w), l = Math.sin(f * w) / Math.sin(w);
+        const v = [k * a[0] + l * b[0], k * a[1] + l * b[1], k * a[2] + l * b[2]];
+        return [Math.atan2(v[1], v[0]) / RAD, Math.atan2(v[2], Math.hypot(v[0], v[1])) / RAD];
+    }
+    function where(t) {
+        let lo = 0, hi = stops.length - 1;
+        while (lo < hi) { const m = (lo + hi + 1) >> 1; if (arr(m) <= t) lo = m; else hi = m - 1; }
+        const i = lo, S = stops[i], N = stops[Math.min(i + 1, stops.length - 1)];
+        const prev = i > 0 ? stops[i - 1] : S;
+        if (t < dep(i) || N === S) {
+            const f = S.d > S.a ? Math.min(1, (t - arr(i)) / (S.d - S.a)) : 1;
+            return { i: i, at: true, pos: [S.x, S.y], kt: 0, presents: prev.p + (S.p - prev.p) * f, from: S, to: N };
+        }
+        const f = (t - dep(i)) / (arr(i + 1) - dep(i));
+        const nm = angle(vec(S.y, S.x), vec(N.y, N.x)) / RAD * 60;
+        return { i: i, at: false, pos: between(S, N, f), kt: nm / ((N.a - S.d) / 36e5), presents: S.p, from: S, to: N };
+    }
+    function nearest() {
+        const key = SitePosition ? SitePosition.join() : '';
+        if (key === nearFor) return near;
+        nearFor = key; near = null;
+        if (!SitePosition) return null;
+        const me = vec(SitePosition[1], SitePosition[0]);
+        let best = Infinity;
+        for (let i = 0; i < stops.length - 1; i++) {
+            const A = stops[i], B = stops[i + 1];
+            const n = Math.max(1, Math.min(60, Math.ceil(angle(vec(A.y, A.x), vec(B.y, B.x)) / RAD * 4)));
+            for (let k = 0; k <= n; k++) {
+                const p = between(A, B, k / n), w = angle(me, vec(p[1], p[0]));
+                if (w < best) { best = w; near = dep(i) + (arr(i + 1) - dep(i)) * k / n; }
+            }
+        }
+        return near;
+    }
+
+    // ---- drawing him on the map ----
+    function sleigh() {
+        if (layer) return;
+        icon = new ol.Feature(new ol.geom.Point([0, 0]));
+        layer = new ol.layer.Vector({ name: 'tallySanta', source: new ol.source.Vector(), zIndex: 260, renderOrder: null });
+        OLMap.addLayer(layer);
+        OLMap.on('postrender', function () { if (tallySantaOn) place(); });
+    }
+    function size() {
+        const open = panel.classList.contains('open');
+        const free = room().right - (open ? panel.offsetLeft + panel.offsetWidth : 0) - 10;
+        // three times an airliner, and it follows the planes' own size; 25.5 px is an airliner at size 1
+        return Math.max(60, Math.min(free, Math.max(80, 3 * 25.5 * iconSize)));
+    }
+    // a phone on its side: no height for the card under him, so it stands on the left
+    function low(r) { return r.h - 8 - r.top - 60 < card.offsetHeight; }
+    function stroke(dash) {
+        return new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#F09A1F', width: 2.5, lineDash: dash ? [7, 6] : undefined }) });
+    }
+    function line(pts, dash) {
+        const f = new ol.Feature(new ol.geom.LineString(pts.map(function (q) { return ol.proj.fromLonLat(q); })));
+        f.setStyle(stroke(dash));
+        return f;
+    }
+    // P is where he is: a name that would land under the sleigh goes above him, or is left out
+    function city(S, x, P, next) {
+        const c = ol.proj.fromLonLat([x, S.y]), o = ol.proj.fromLonLat(P), res = OLMap.getView().getResolution();
+        const dx = (c[0] - o[0]) / res, dy = (o[1] - c[1]) / res;
+        const under = Math.abs(dx) < size() / 2 + 45 && dy > -46 && dy < 32;
+        const f = new ol.Feature(new ol.geom.Point(c));
+        f.setStyle(new ol.style.Style({
+            image: new ol.style.Circle({ radius: 5, fill: new ol.style.Fill({ color: '#0D2049' }), stroke: new ol.style.Stroke({ color: '#F09A1F', width: 2 }) }),
+            text: new ol.style.Text({ text: under && !next ? '' : S.c, offsetY: under ? -34 - dy : 16, font: '600 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+                fill: new ol.style.Fill({ color: '#F5E8D8' }), stroke: new ol.style.Stroke({ color: '#0D2049', width: 3 }) }),
+        }));
+        return f;
+    }
+    // shift a run of points by whole turns so it starts beside the longitude x
+    function beside(pts, x) {
+        let o = 0;
+        while (pts[0][0] + o - x > 180) o -= 360;
+        while (pts[0][0] + o - x < -180) o += 360;
+        return pts.map(function (q) { return [q[0] + o, q[1]]; });
+    }
+    function draw(s) {
+        const feats = [], P = s.pos;
+        // the last four legs behind him, drawn backwards from where he is now
+        let x = P[0], from = P;
+        for (let k = s.at ? s.i - 1 : s.i, n = 0; k >= 0 && n < 4; k--, n++) {
+            const S = stops[k], pts = beside(tallyGreatCircle(from, [S.x, S.y], 64), x);
+            feats.push(line(pts, false));
+            x = pts[pts.length - 1][0]; from = [S.x, S.y];
+            if (n === 0) feats.push(city(S, x, P, false));
+        }
+        const go = beside(tallyGreatCircle(P, [s.to.x, s.to.y], 64), P[0]);
+        feats.push(line(go, true));
+        feats.push(city(s.to, go[go.length - 1][0], P, true));
+        if (s.at) feats.push(city(s.from, P[0], P, false));
+        const east = ((s.to.x - s.from.x + 540) % 360) - 180 > 0; // the picture faces left
+        const k = size() / 620;
+        icon.getGeometry().setCoordinates(ol.proj.fromLonLat(P));
+        icon.setStyle(new ol.style.Style({ zIndex: 10, image: new ol.style.Icon({ src: 'images/tally-santa.png', scale: [east ? -k : k, k] }) }));
+        feats.push(icon);
+        const src = layer.getSource();
+        src.clear(true);
+        src.addFeatures(feats);
+    }
+    // his place on the world copy that is on screen
+    function here() {
+        const c = ol.proj.fromLonLat(spot), v = OLMap.getView().getCenter();
+        return [c[0] + Math.round((v[0] - c[0]) / WORLD) * WORLD, c[1]];
+    }
+    function room() {
+        const m = OLMap.getSize() || [390, 400];
+        const list = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--TALLY_LIST_W')) || 0;
+        const bar = document.getElementById('tally_topbar');
+        return { h: m[1], right: m[0] - list - 48, top: bar && bar.offsetHeight ? bar.offsetTop + bar.offsetHeight + 8 : 8 };
+    }
+    function aim(res) {
+        const r = room(), m = OLMap.getSize(), open = panel.classList.contains('open'), small = card.classList.contains('open');
+        const beside = small && low(r), left = open ? panel.offsetLeft + panel.offsetWidth : beside ? 16 + card.offsetWidth : 8;
+        const tx = (left + Math.max(left, r.right)) / 2;
+        const ty = open ? r.h / 2 : beside || !small ? (r.top + r.h) / 2 : r.top + 24 + Math.max(0, (r.h - 8 - r.top - 60 - card.offsetHeight) / 2);
+        const c = here(), top = WORLD / 2;
+        return [c[0] + (m[0] / 2 - tx) * res, Math.max(-top, Math.min(top, c[1] - (m[1] / 2 - ty) * res))];
+    }
+    function place() {
+        if (!spot || !card.classList.contains('open')) return;
+        const p = OLMap.getPixelFromCoordinate(here());
+        if (!p) return;
+        const r = room(), w = card.offsetWidth, h = card.offsetHeight, gap = size() / 8 + 18;
+        let x = Math.max(8, Math.min(r.right - w, p[0] - w / 2));
+        let y = p[1] + gap;
+        if (low(r)) { x = 8; y = r.h - 8 - h; }
+        if (y + h > r.h - 8 && p[1] - gap - h >= r.top) y = p[1] - gap - h;
+        y = Math.max(r.top, Math.min(r.h - 8 - h, y));
+        card.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+    }
+    tallySantaHit = function (evt) {
+        if (!spot) return false;
+        const p = OLMap.getPixelFromCoordinate(here()), s = size();
+        if (!p || Math.abs(evt.pixel[0] - p[0]) > s / 2 + 6 || Math.abs(evt.pixel[1] - p[1]) > s / 8 + 14) {
+            if (evt.type === 'click') show(''); // anywhere else on the map: only the sleigh stays
+            return false;
+        }
+        if (evt.type === 'click') show(card.classList.contains('open') || panel.classList.contains('open') ? 'panel' : 'card');
+        return true;
+    };
+
+    // ---- the cards ----
+    function text(root, key, val) {
+        root.querySelectorAll('[data-s="' + key + '"]').forEach(function (e) { if (e.textContent !== val) e.textContent = val; });
+    }
+    function tick() {
+        const t = now();
+        if (!flying(t)) { watch(); return; }
+        const s = where(t);
+        spot = s.pos;
+        draw(s);
+        if (SelectedPlane && (card.classList.contains('open') || panel.classList.contains('open'))) { show(''); return; } // a plane was opened
+        const view = OLMap.getView();
+        if (!view.getAnimating() && !view.getInteracting()) {
+            const c = view.getCenter(), res = view.getResolution();
+            // the map was dragged or sent elsewhere (a plane from the list, the home button): stop following; zooming keeps him
+            // (a jump of a whole world is only the map tidying up at the date line)
+            const gone = mine ? Math.abs(c[0] - mine.c[0]) % WORLD : 0;
+            if (follow && mine && mine.res === res && Math.hypot(Math.min(gone, WORLD - gone), c[1] - mine.c[1]) > 4 * res) follow = false;
+            if (follow) { view.setCenter(aim(res)); mine = { c: view.getCenter().slice(), res: res }; }
+        }
+        paint(s, t);
+        place();
+    }
+    function paint(s, t) {
+        t = t || now(); s = s || where(t);
+        const n = nearest(), total = stops.length - 2;
+        const done = Math.min(total, s.at ? Math.max(0, s.i) : s.i);
+        for (const r of [card, panel]) {
+            text(r, 'spd', group(s.kt) + ' kt');
+            text(r, 'lastk', s.at ? 'NOW AT' : 'LAST STOP');
+            text(r, 'last', s.from.c.toUpperCase());
+            text(r, 'next', s.to.c.toUpperCase() + ' ' + hhmm(arr(Math.min(s.i + 1, stops.length - 1))));
+            text(r, 'route', s.from.c.toUpperCase() + ' - ' + s.to.c.toUpperCase());
+            text(r, 'near', n ? hhmm(n) : '');
+            text(r, 'neark', n && n < t ? 'WAS NEAREST TO YOU AT' : 'NEAREST TO YOU AT');
+            r.classList.toggle('noplace', !n);
+            r.classList.toggle('loose', !follow);
+        }
+        if (!panel.classList.contains('open')) return;
+        text(panel, 'dist', SitePosition ? group(angle(vec(SitePosition[1], SitePosition[0]), vec(s.pos[1], s.pos[0])) / RAD * 60) + ' nmi' : 'n/a');
+        text(panel, 'presents', group(s.presents));
+        text(panel, 'stops', done + ' of ' + total);
+        panel.querySelector('.ts_fill').style.width = (100 * done / total).toFixed(1) + '%';
+        const box = panel.querySelector('.ts_next');
+        if (box.dataset.i !== String(s.i)) {
+            box.dataset.i = String(s.i);
+            box.textContent = '';
+            for (let k = s.i + 1; k < stops.length && k <= s.i + 5; k++) {
+                const row = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span');
+                a.textContent = stops[k].c.toUpperCase(); b.textContent = hhmm(arr(k));
+                row.append(a, b); box.append(row);
+            }
+        }
+    }
+    // 'card' the small card, 'panel' the big panel, '' only the sleigh
+    function show(what) {
+        if (what && SelectedPlane) deselectAllPlanes();
+        if (what && SelectedPlane) deselectAllPlanes(); // the first call only leaves 'all planes' when that is on
+        if (what && tallyTapHex) tallyTapClear();
+        panel.classList.toggle('open', what === 'panel');
+        card.classList.toggle('open', what === 'card');
+        if (what === 'panel') pictures();
+        window.tallyInfoWidth();
+        if (tallySantaOn) tick();
+    }
+    function catchUp() { follow = true; mine = null; tick(); }
+    function on() {
+        if (!flying(now()) || !OLMap) return;
+        const v = OLMap.getView();
+        sleigh();
+        back = { c: v.getCenter().slice(), z: v.getZoom() };
+        if (tallyTapHex) tallyTapClear();
+        toggleFollow(false);
+        tallySantaOn = true; follow = true; mine = null;
+        document.body.classList.add('tally_santa_on');
+        btn.classList.add('on');
+        layer.setVisible(true);
+        spot = where(now()).pos;
+        paint();
+        v.setZoom(5.5);
+        v.setCenter(aim(v.getResolution()));
+        tick();
+        timer = setInterval(tick, 500);
+    }
+    function off() {
+        clearInterval(timer); timer = null;
+        panel.classList.remove('open'); card.classList.remove('open');
+        window.tallyInfoWidth();
+        document.body.classList.remove('tally_santa_on');
+        btn.classList.remove('on');
+        if (layer) { layer.getSource().clear(true); layer.setVisible(false); }
+        spot = null;
+        tallySantaOn = false;
+        if (back) { const v = OLMap.getView(); v.setZoom(back.z); v.setCenter(back.c); }
+        back = null;
+    }
+
+    // ---- your own pictures: kept in this browser only ----
+    function store(mode, job) {
+        return new Promise(function (ok, no) {
+            const go = function () {
+                const tx = db.transaction('pics', mode), rq = job(tx.objectStore('pics'));
+                tx.oncomplete = function () { ok(rq.result); };
+                tx.onerror = tx.onabort = function () { no(tx.error); };
+            };
+            if (db) { try { go(); return; } catch (e) { db = null; } } // a dropped store is opened again
+            const rq = indexedDB.open('tally_santa', 1);
+            rq.onupgradeneeded = function () { rq.result.createObjectStore('pics', { autoIncrement: true }); };
+            rq.onsuccess = function () { db = rq.result; db.onclose = function () { db = null; }; try { go(); } catch (e) { no(e); } };
+            rq.onerror = rq.onblocked = function () { no(rq.error); };
+        });
+    }
+    function shrink(file) {
+        return new Promise(function (ok, no) {
+            const url = URL.createObjectURL(file), im = new Image();
+            im.onload = function () {
+                const k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+                c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                c.toBlob(function (b) { if (b) b.arrayBuffer().then(ok, no); else no(new Error('no picture')); }, 'image/jpeg', 0.86);
+            };
+            im.onerror = function () { URL.revokeObjectURL(url); no(new Error('not a picture')); };
+            im.src = url;
+        });
+    }
+    function say(msg) { const e = panel.querySelector('.ts_msg'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; }
+    function slide(key, buf) {
+        const d = document.createElement('div'), im = document.createElement('img'), bin = document.createElement('button');
+        const url = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
+        d.className = 'ts_slide mine'; im.alt = 'Your picture'; im.src = url;
+        bin.type = 'button'; bin.className = 'ts_bin'; bin.textContent = 'REMOVE';
+        let sure = 0;
+        bin.addEventListener('click', async function () {
+            if (!sure) { bin.textContent = 'SURE?'; sure = setTimeout(function () { sure = 0; bin.textContent = 'REMOVE'; }, 3000); return; }
+            clearTimeout(sure); sure = 0;
+            try { await store('readwrite', function (s) { return s.delete(key); }); } catch (e) { say('Could not remove the picture'); return; }
+            URL.revokeObjectURL(url); d.remove(); items = items.filter(function (q) { return q !== d; }); marks();
+        });
+        d.append(im, bin); pics.append(d); items.push(d);
+        return d;
+    }
+    function marks() {
+        const n = pics.children.length, w = pics.clientWidth || 1, at = Math.min(n - 1, Math.round(pics.scrollLeft / w));
+        while (dots.children.length > n) dots.lastChild.remove();
+        while (dots.children.length < n) {
+            const b = document.createElement('button'), i = dots.children.length;
+            b.type = 'button'; b.setAttribute('aria-label', 'Picture ' + (i + 1));
+            b.addEventListener('click', function () { pics.scrollTo({ left: i * pics.clientWidth, behavior: 'smooth' }); });
+            dots.append(b);
+        }
+        for (let i = 0; i < n; i++) dots.children[i].classList.toggle('on', i === at);
+        dots.style.display = n > 1 ? '' : 'none';
+    }
+    let shown = false;
+    async function pictures() {
+        marks();
+        if (shown) return;
+        shown = true;
+        try {
+            const keys = await store('readonly', function (s) { return s.getAllKeys(); });
+            const all = await store('readonly', function (s) { return s.getAll(); });
+            items.forEach(function (d) { d.remove(); }); items = [];
+            keys.forEach(function (k, i) { slide(k, all[i]); });
+        } catch (e) { shown = false; console.log('Santa pictures: ' + e); }
+        marks();
+    }
+    async function add(files) {
+        let last = null, bad = 0, full = false;
+        say('');
+        for (const f of files) {
+            if (items.length >= 24) { full = true; break; }
+            try {
+                const buf = await shrink(f);
+                last = slide(await store('readwrite', function (s) { return s.add(buf); }), buf);
+            } catch (e) { bad++; }
+        }
+        marks();
+        if (last) pics.scrollTo({ left: last.offsetLeft, behavior: 'smooth' });
+        if (full) say('24 pictures is the most he can carry');
+        else if (bad) say(bad === 1 ? '1 picture could not be added' : bad + ' pictures could not be added');
+    }
+
+    function tile(k, key, cls) { return '<div class="tt_tile ' + (cls || '') + '"><span class="tt_k">' + k + '</span><span class="tt_v" data-s="' + key + '"></span></div>'; }
+    function fixed(k, v) { return '<div class="tt_tile"><span class="tt_k">' + k + '</span><span class="tt_v">' + v + '</span></div>'; }
+    function start() {
+        btn = document.getElementById('tally_santa_btn');
+        const map = document.getElementById('map_container');
+        if (!btn || !map) return;
+        const PIC = '<img src="images/tally-santa.png" alt="Santa in his sleigh with three reindeer">';
+        const HEAD = '<div class="ts_head"><span class="ts_cs">SANTA1</span><span class="ts_cat">SANTA</span></div><div class="ts_op"><span>FLIGHT OP</span> NORTH POLE AIR</div>';
+        const LAST = '<div class="tt_tile wide"><span class="tt_k" data-s="lastk"></span><span class="tt_v" data-s="last"></span></div>';
+        const NEAR = '<div class="ts_near"><span data-s="neark"></span><b data-s="near"></b></div>';
+        card = document.createElement('div'); card.id = 'tally_santa_card';
+        card.innerHTML = '<div class="ts_pic">' + PIC + '</div>' + HEAD +
+            '<div class="ts_grid">' + fixed('ALT', '60000 ft') + tile('SPD', 'spd') + LAST + tile('NEXT STOP', 'next', 'wide amber') + '</div>' + NEAR +
+            '<div class="ts_row"><button type="button" class="ts_follow">FOLLOW</button><button type="button" class="ts_more">MORE &#x203A;</button></div>';
+        panel = document.createElement('div'); panel.id = 'tally_santa_panel';
+        panel.innerHTML = '<button type="button" class="ts_close" aria-label="Close">&#x2715;</button>' +
+            '<div class="ts_view"><div class="ts_pics"><div class="ts_slide">' + PIC + '</div></div>' +
+            '<label class="ts_add">+ PICTURE<input type="file" accept="image/*" multiple></label></div><div class="ts_dots"></div><div class="ts_msg" aria-live="polite"></div>' + HEAD +
+            '<div class="ts_grid box">' + fixed('REG', 'N-0EL') + fixed('TYPE', 'SLEI') + tile('ROUTE', 'route', 'wide amber') + '</div>' +
+            '<div class="ts_grid box">' + fixed('ALT', '60000 ft') + tile('SPD', 'spd') + tile('DIST', 'dist') + fixed('REINDEER', '3') + '</div>' +
+            '<div class="ts_grid box">' + tile('PRESENTS DELIVERED', 'presents', 'wide') +
+            '<div class="tt_tile wide"><span class="tt_k">STOPS DONE</span><span class="tt_v" data-s="stops"></span><span class="ts_bar"><span class="ts_fill"></span></span></div></div>' + NEAR +
+            '<button type="button" class="ts_follow">FOLLOW SANTA</button><div class="ts_title">NEXT STOPS</div><div class="ts_next"></div>';
+        map.append(card, panel);
+        pics = panel.querySelector('.ts_pics'); dots = panel.querySelector('.ts_dots');
+        pics.addEventListener('scroll', marks, { passive: true });
+        btn.addEventListener('click', function () { if (tallySantaOn) off(); else on(); });
+        card.querySelector('.ts_more').addEventListener('click', function () { show('panel'); });
+        panel.querySelector('.ts_close').addEventListener('click', function () { show(''); });
+        [card, panel].forEach(function (r) { r.querySelector('.ts_follow').addEventListener('click', catchUp); });
+        const input = panel.querySelector('input');
+        input.addEventListener('change', function () { const f = Array.from(input.files || []); input.value = ''; if (f.length) add(f); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && tallySantaOn) show(''); });
+        setInterval(watch, 20000);
+        watch();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
