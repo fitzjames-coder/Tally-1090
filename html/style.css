@@ -1291,7 +1291,14 @@ body.tally_santa_on #tally_overhead { display: none !important; }
 #tally_santa_panel { left: 8px; top: 8px; bottom: 8px; width: calc(236px * var(--SCALE)); z-index: 6; background: #163973; overflow-x: hidden; overflow-y: auto; }
 #tally_santa_card.open, #tally_santa_panel.open { display: block; }
 #tally_santa_card .ts_pic { background: #F5E8D8; padding: 5px 10px 4px; }
-#tally_santa_card .ts_pic img { display: block; width: 100%; height: auto; }
+/* the gallop: 12 steps on one sheet, one under the other */
+.ts_run { width: 100%; aspect-ratio: 660 / 185; background: url(images/tally-santa-run.png) 0 0 / 100% 1200% no-repeat; }
+#tally_santa_card.open .ts_run, #tally_santa_panel.open .ts_run { animation: ts_gallop 0.86s steps(12) infinite; }
+@keyframes ts_gallop { to { background-position: 0 109.0909%; } }
+#tally_santa_fx { display: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+#tally_santa_note { display: none; position: absolute; z-index: 7; transform: translateY(-50%); padding: 9px 12px; border-radius: 8px; border: 1px solid #F09A1F; background: #0D2049; color: #F5E8D8;
+  font: 600 12px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em; white-space: nowrap; pointer-events: none; }
+#tally_santa_note.open { display: block; }
 .ts_head { display: flex; align-items: center; justify-content: space-between; padding: calc(6px * var(--SCALE)) calc(10px * var(--SCALE)) 0; }
 .ts_cs { font-size: calc(19px * var(--SCALE)); font-weight: 600; letter-spacing: 0.06em; }
 .ts_cat { font: 700 calc(10px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.1em; padding: 4px 6px; border-radius: 4px; background: #B23A3A; color: #F7EBDD; }
@@ -1319,7 +1326,7 @@ body.tally_santa_on #tally_overhead { display: none !important; }
 .ts_pics { display: flex; height: calc(132px * var(--SCALE)); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 8px; background: #F5E8D8; }
 .ts_pics::-webkit-scrollbar { display: none; }
 .ts_slide { position: relative; flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; }
-.ts_slide img { display: block; width: 90%; height: auto; }
+.ts_slide .ts_run { width: 90%; }
 .ts_slide.mine { background: #0D2049; }
 .ts_slide.mine img { width: 100%; height: 100%; object-fit: contain; }
 .ts_bin, .ts_add, .ts_close { border: 0; cursor: pointer; font: 600 calc(11px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
