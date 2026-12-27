@@ -2786,6 +2786,10 @@ function ol_map_init() {
             }
         }
 
+        // TALLY 1090 build 11: your own planes first, then the network's
+        if (planeHex) tallyNetShut();
+        else if (tallyNetHit(evt)) { evt.stopPropagation(); return; }
+
         if (!planeHex || showTrace) {
             let features = [];
             let trailFeature = null;
@@ -10809,6 +10813,326 @@ var tallySantaHit = function () { return false; };
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && tallySantaOn) show(''); });
         setInterval(watch, 20000);
         watch();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+
+// TALLY 1090 build 11: network view. The N button adds the planes adsb.fi hears to the map, dimmer
+// than your own. They sit on their own layer: never in the counts, the list, the strip or any
+// record. A small helper on TALLY STATION (net/tally_net.py) fetches the list and sends only the
+// planes in view, so each screen loads little. Off after every reload; nothing loads until N is on.
+var tallyNetOn = false;
+var tallyNetHit = function () { return false; };
+var tallyNetShut = function () { };
+(function () {
+    const PORT = 8789, MOST = 1500, WORLD = 2 * 20037508.342789244, DIM = 0.62;
+    const NM = 1852 / 111120; // one nautical mile in degrees of latitude
+    let btn, chip, card, layer = null, src = null, at = null, planes = {}, total = 0, box = null, full = true, ground = false;
+    let next = null, glide = null, soon = null, ctl = null, asked = null, rest = 0, moveAt = 0, drawAt = 0, drawn = '', heard = 0, state = '', picked = null, open = false, looks = {}, sprites = {}, making = 0, onMap = 0, inView = 0;
+
+    const el = function (id) { return document.getElementById(id); };
+    function group(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009'); }
+
+    // ---- where the helper is: TALLY STATION itself, or on the TALLY DECK the address in its own file ----
+    async function address(signal) {
+        if (at) return at;
+        const h = location.hostname;
+        if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]') {
+            const r = await fetch('tally-net.json', { cache: 'no-store', signal: signal });
+            const a = r.ok ? String((await r.json()).at || '') : '';
+            if (!/^https?:\/\/[\w.:\[\]-]+$/.test(a)) throw new Error('no address');
+            at = a;
+        } else at = 'http://' + h + ':' + PORT;
+        return at;
+    }
+
+    // ---- the map box on screen, a little wider so planes are there when you drag ----
+    function norm(lon) { return ((lon + 180) % 360 + 360) % 360 - 180; }
+    function seen(pad) {
+        const size = OLMap.getSize();
+        if (!size || !size[0] || !size[1]) return null;
+        const x = OLMap.getView().calculateExtent(size);
+        const a = ol.proj.toLonLat([x[0], x[1]]), b = ol.proj.toLonLat([x[2], x[3]]);
+        const W = Math.min(360, (x[2] - x[0]) / WORLD * 360), H = b[1] - a[1];
+        const mid = ol.proj.toLonLat([(x[0] + x[2]) / 2, 0])[0];
+        return { s: Math.max(-90, a[1] - H * pad), n: Math.min(90, b[1] + H * pad), mid: norm(mid), half: Math.min(180, W * (0.5 + pad)) };
+    }
+    function inside(v, b) {
+        if (!b || v.s < b.s || v.n > b.n) return false;
+        return b.half >= 180 || Math.abs(norm(v.mid - b.mid)) + v.half <= b.half;
+    }
+
+    async function ask() {
+        clearTimeout(next); clearTimeout(soon); soon = null;
+        if (!tallyNetOn) return;
+        if (tabHidden || quiet()) { next = setTimeout(ask, 2000); return; }
+        const b = seen(0.3);
+        if (!b) { next = setTimeout(ask, 1000); return; }
+        if (ctl) ctl.abort();
+        const mine = ctl = new AbortController(), kill = setTimeout(function () { mine.abort(); }, 45000);
+        asked = b;
+        const g1 = OLMap.getView().getZoom() >= 10;
+        const all = b.half >= 180;
+        let wait = 10;
+        try {
+            const r = await fetch(await address(mine.signal) + '/planes?box=' + [b.s, all ? -180 : norm(b.mid - b.half), b.n, all ? 180 : norm(b.mid + b.half)].map(function (x) { return x.toFixed(4); }).join(',') +
+                '&most=' + MOST + (g1 ? '&ground=1' : ''), { signal: mine.signal, credentials: 'omit' });
+            const j = await r.json();
+            if (ctl !== mine || !tallyNetOn) return;
+            if (Number.isFinite(j.next)) wait = j.next;
+            if (!r.ok || !Array.isArray(j.planes)) throw new Error(j.error || 'status ' + r.status);
+            box = b; ground = g1; total = +j.total || 0; full = total <= j.planes.length;
+            take(j.planes, (+j.age || 0));
+            heard = Date.now(); state = ''; rest = 0;
+        } catch (e) {
+            if (ctl !== mine || !tallyNetOn) return;
+            console.log('Network view: ' + e);
+            rest = Date.now() + wait * 1000; // no answer: moving the map does not ask sooner
+            if (Date.now() - heard > 90e3) { planes = {}; box = null; total = 0; state = heard || wait !== 10 ? 'no answer' : 'not reachable'; draw(); }
+        } finally { clearTimeout(kill); if (ctl === mine) ctl = null; }
+        if (tallyNetOn && !soon) next = setTimeout(ask, Math.min(60, wait + 0.5) * 1000);
+        tellChip();
+    }
+    // after a drag or zoom: ask again only when the planes at hand do not cover the new view
+    function moved() {
+        if (!tallyNetOn) return;
+        const v = seen(0);
+        const g1 = OLMap.getView().getZoom() >= 10;
+        const near = v && box && v.half < box.half * 0.45 && !full; // zoomed in on a thinned view: fetch the rest
+        const has = v && inside(v, box) && g1 === ground && !near;
+        const coming = ctl && v && inside(v, asked); // the running request already covers this view
+        if (!has && !coming && !soon && Date.now() >= rest) soon = setTimeout(ask, 350);
+        if (Date.now() - moveAt > 250) { moveAt = Date.now(); draw(); } // Santa moves the map all the time
+    }
+    function quiet() { return showTrace || !!replay; }
+
+    // ---- the planes ----
+    function take(rows, age) {
+        const old = planes; planes = {};
+        const now = Date.now();
+        for (const r of rows) {
+            const hex = String(r[0]);
+            if (!/^~?[0-9a-f]{6}$/.test(hex) || !Number.isFinite(r[1]) || !Number.isFinite(r[2])) continue;
+            const p = old[hex] || { icao: hex, f: null };
+            p.lat = r[1]; p.lon = r[2]; p.track = Number.isFinite(r[3]) ? r[3] : null; p.gs = Number.isFinite(r[4]) ? r[4] : null;
+            p.altitude = r[5] === 'ground' ? 'ground' : (Number.isFinite(r[5]) ? r[5] : null);
+            p.flight = String(r[6] || ''); p.registration = String(r[7] || ''); p.icaoType = String(r[8] || ''); p.category = String(r[9] || '');
+            p.when = now - (age + (+r[10] || 0)) * 1000; p.tallyDbMil = !!r[11]; p.rate = Number.isFinite(r[12]) ? r[12] : null;
+            const t = g.type_cache && g.type_cache[p.icaoType.toUpperCase()];
+            p.typeLong = t && t[0] ? String(t[0]) : ''; p.typeDescription = t && t[1] ? String(t[1]) : ''; p.wtc = t && t[2] ? String(t[2]) : '';
+            planes[hex] = p;
+        }
+        draw();
+    }
+    // your own antenna comes first: a plane it hears is drawn by the map itself, never twice
+    function own(hex) { const q = g.planes && g.planes[hex]; return !!(q && q.position && !(q.seen_pos > 60)); }
+    function wanted(p) {
+        if (own(p.icao)) return false;
+        if (onlyMilitary && !p.tallyDbMil) return false;
+        return !tallyCatFilter || tallyClassify(p) === tallyCatFilter;
+    }
+    // between two answers a plane glides on along its last track and speed, for two minutes at most
+    function spotOf(p, now) {
+        if (p.altitude === 'ground' || p.gs === null || p.track === null) return [p.lon, p.lat];
+        const d = p.gs * NM * Math.min(120, Math.max(0, (now - p.when) / 1000)) / 3600, a = p.track * Math.PI / 180;
+        const lat = Math.max(-89, Math.min(89, p.lat + d * Math.cos(a)));
+        return [p.lon + d * Math.sin(a) / Math.max(0.05, Math.cos(lat * Math.PI / 180)), lat];
+    }
+    // smaller when you look at half a continent
+    function sizeAt(z, n) { return (z >= 8 ? 1 : z >= 6 ? 0.8 : z >= 5 ? 0.6 : 0.45) * (n > 700 && z < 8 ? 0.85 : 1); }
+    function lookOf(p, small) {
+        const m = getBaseMarker(p.category, p.icaoType || null, p.typeDescription || null, p.wtc || null, p.icao[0] === '~' ? 'tisb_other' : 'adsb_icao', p.altitude, p.track !== null && p.track < 180);
+        const shape = shapes[m[0]] || shapes.unknown;
+        // colour in steps of 1000 ft (500 low down): the eye sees no difference, the browser makes far fewer pictures
+        const a = p.altitude, step = a > 10000 ? 1000 : 500;
+        let c = tallyCatColours ? hexToHSL(TALLY_CAT_HEX[tallyClassify(p)] || '#8FA0C4') : altitudeColor(Number.isFinite(a) ? Math.round(a / step) * step : a);
+        if (!tallyCatColours && p.altitude === 'ground') c = [c[0], c[1], c[2] + 15];
+        const turn = small < 0.7 ? 10 : 5;
+        const rot = shape.noRotate || p.track === null ? 0 : Math.round(p.track / turn) * turn;
+        const base = m[1] * 0.96, scale = Math.round(iconSize * base * small * 100) / 100;
+        const fill = hslToRgb(c), on = p === picked;
+        const pic = sprite(shape, m[0], fill, scale, on, outlineWidth * (on ? 1.4 : 0.7) / base);
+        if (!pic) return null; // still being made, there in a moment
+        const key = pic.tallyKey + '|' + rot;
+        if (!looks[key]) {
+            if (Object.keys(looks).length > 6000) looks = {};
+            looks[key] = new ol.style.Style({ zIndex: on ? 2 : 1, image: new ol.style.Icon({ img: pic, size: [pic.width, pic.height],
+                scale: 1 / pic.tallyDpr, opacity: on ? 1 : DIM, rotation: rot * Math.PI / 180, rotateWithView: true }) });
+        }
+        return looks[key];
+    }
+    // each plane picture is drawn once into a small bitmap; drawing the shapes themselves
+    // 1500 times on every redraw is what made a wide map stutter
+    function sprite(shape, name, fill, scale, on, stroke) {
+        const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+        const key = name + '|' + fill + '|' + scale + '|' + (on ? 1 : 0) + '|' + dpr;
+        const had = sprites[key];
+        if (had) return had.width ? had : null;
+        if (Object.keys(sprites).length > 1500) { sprites = {}; looks = {}; }
+        const mine = sprites, im = new Image();
+        mine[key] = {}; making++;
+        im.onload = function () {
+            const cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.ceil(shape.w * scale * dpr)); cv.height = Math.max(1, Math.ceil(shape.h * scale * dpr));
+            cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+            cv.tallyDpr = dpr; cv.tallyKey = key; mine[key] = cv; made();
+        };
+        im.onerror = made;
+        im.src = svgShapeToURI(shape, fill, on ? '#F09A1F' : OutlineADSBColor, stroke, 1);
+        return null;
+    }
+    function made() { if (!--making && tallyNetOn) draw(); }
+    function draw() {
+        if (!layer) return;
+        const now = Date.now(), z = OLMap.getView().getZoom(), hide = quiet();
+        const small = sizeAt(z, Object.keys(planes).length), feats = [], v = seen(0);
+        let there = 0;
+        drawAt = now; drawn = ways();
+        src.clear(true); // first, so that moving a plane does not wake the map each time
+        if (picked && planes[picked.icao] !== picked) picked = null;
+        for (const hex in planes) {
+            const p = planes[hex];
+            if (hide || !wanted(p)) { if (p === picked) picked = null; p.f = null; continue; }
+            const at = spotOf(p, now), q = ol.proj.fromLonLat(at);
+            if (v && at[1] >= v.s && at[1] <= v.n && Math.abs(norm(at[0] - v.mid)) <= v.half) there++;
+            if (!p.f) { p.f = new ol.Feature(new ol.geom.Point(q)); p.f.tallyNet = p; }
+            else p.f.getGeometry().setCoordinates(q);
+            const s = lookOf(p, small);
+            if (s && p.f.getStyle() !== s) p.f.setStyle(s);
+            if (p.f.getStyle()) feats.push(p.f);
+        }
+        src.addFeatures(feats);
+        onMap = feats.length;
+        inView = there;
+        tellChip();
+        cardShow();
+    }
+    function thin() { return !full && !tallyCatFilter && !onlyMilitary; }
+    // the switches that change which planes show, their colour or their size
+    function ways() { return [tallyCatFilter, onlyMilitary, tallyCatColours, iconSize, quiet()].join(); }
+    // every second, but redraw only when planes have moved about a pixel, or when your antenna
+    // now hears one of them; zoomed far out that is every ten seconds
+    function tick() {
+        if (tabHidden) return;
+        const wait = Math.max(1, Math.min(10, OLMap.getView().getResolution() / 400)) * 1000 - 100;
+        if (Date.now() - drawAt >= wait || drawn !== ways() || src.getFeatures().some(function (f) { return own(f.tallyNet.icao); })) draw();
+    }
+    // how many network planes are on your screen; a thinned view knows it to about ten
+    function howMany() {
+        if (!thin() || !onMap) return inView;
+        const n = total * inView / onMap;
+        return n < 100 ? Math.round(n) : Math.round(n / 10) * 10;
+    }
+    function tellChip() {
+        if (!chip) return;
+        chip.style.display = tallyNetOn ? '' : 'none';
+        const b = chip.querySelector('b'), w = chip.querySelector('span');
+        const count = state ? '' : box ? group(howMany()) : '';
+        const word = state || (box ? 'network' : 'loading');
+        if (b.textContent !== count || w.textContent !== word) {
+            b.textContent = count; b.style.display = count ? '' : 'none'; w.textContent = word;
+            chip.classList.toggle('long', count.length > 3);
+            tallyFitBar();
+        }
+        chip.title = state ? 'TALLY STATION or adsb.fi did not answer' : !thin() ? 'Planes on your screen that only the network hears' : 'Not all of them are drawn; zoom in for the rest';
+    }
+
+    // ---- the small card ----
+    function xy(p) {
+        // the copy of the world on screen
+        const c = OLMap.getView().getCenter(), q = p.f.getGeometry().getCoordinates();
+        return OLMap.getPixelFromCoordinate([q[0] + WORLD * Math.round((c[0] - q[0]) / WORLD), q[1]]);
+    }
+    function cardShow() {
+        if (!picked || !picked.f) { card.style.display = 'none'; return; }
+        const p = picked, cats = { AIRLINER: '#F5E8D8', GA: '#5E8F6B', HELICOPTER: '#F09A1F', CARGO: '#005281', MILITARY: '#D24649', UNRESOLVED: '#8FA0C4' };
+        const kind = tallyClassify(p), op = tallyFlightOp(p);
+        const set = function (k, v) { const e = card.querySelector('[data-n="' + k + '"]'); if (e.textContent !== v) e.textContent = v; };
+        card.style.setProperty('--tally-cat', cats[kind]);
+        set('cs', p.flight || p.registration || p.icao.toUpperCase());
+        set('op', op || ''); card.querySelector('.tn_op').style.display = op ? '' : 'none';
+        set('type', p.icaoType || 'n/a');
+        set('alt', p.altitude === null ? 'n/a' : tallyClean(format_altitude_long(adjust_baro_alt(p.altitude), p.rate, DisplayUnits)));
+        set('reg', p.registration || 'n/a');
+        set('spd', p.gs === null ? 'n/a' : tallyClean(format_speed_long(p.gs, DisplayUnits)));
+        set('name', p.typeLong); card.querySelector('.wide').style.display = p.typeLong ? '' : 'none';
+        const a = card.querySelector('a'), hex = p.icao[0] === '~' ? '' : p.icao;
+        a.style.display = hex ? '' : 'none';
+        if (hex) a.href = 'https://flightaware.com/live/modes/' + hex + (p.flight ? '/ident/' + encodeURIComponent(p.flight) : '') + '/redirect';
+        card.classList.toggle('open', open);
+        card.style.display = 'block';
+        const m = xy(p), size = OLMap.getSize();
+        if (!m || m[0] < -20 || m[1] < -20 || m[0] > size[0] + 20 || m[1] > size[1] + 20) { card.style.display = 'none'; return; }
+        const w = card.offsetWidth, h = card.offsetHeight, H = el('map_container').clientHeight;
+        const right = Math.min(size[0], el('map_container').clientWidth) - 48;
+        let x = m[0] + 20, y = m[1] + 20;
+        if (x + w > right) x = m[0] - 20 - w;
+        if (x < 4) x = Math.max(4, Math.min(m[0] - w / 2, right - w));
+        if (y + h > H - 8) y = m[1] - 20 - h;
+        if (y < 4) y = Math.max(4, Math.min(H - 8 - h, m[1] + 20));
+        card.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+    }
+    tallyNetShut = function () { if (picked) { picked = null; open = false; draw(); } };
+    // true when the tap was on a network plane, or only closed its card
+    tallyNetHit = function (evt) {
+        if (!tallyNetOn || !src || evt.type === 'dblclick') return false;
+        const reach = globalScale * (onMobile ? 30 : 20);
+        let best = null, near = reach * reach;
+        const res = OLMap.getView().getResolution(), c = evt.coordinate || OLMap.getCoordinateFromPixel(evt.pixel);
+        for (const f of src.getFeatures()) {
+            const q = f.getGeometry().getCoordinates();
+            let dx = (q[0] - c[0]) % WORLD; if (dx > WORLD / 2) dx -= WORLD; else if (dx < -WORLD / 2) dx += WORLD;
+            const dy = q[1] - c[1], d = (dx * dx + dy * dy) / (res * res);
+            if (d < near) { near = d; best = f.tallyNet; }
+        }
+        if (!best && !picked) return false;
+        if (best && best === picked) open = !open; else { picked = best; open = false; }
+        if (best && tallyTapHex) tallyTapClear();
+        draw();
+        return true;
+    };
+
+    // ---- on and off ----
+    function turn(want) {
+        tallyNetOn = want;
+        btn.classList.toggle('activeButton', want); btn.classList.toggle('inActiveButton', !want);
+        btn.setAttribute('aria-pressed', want ? 'true' : 'false');
+        clearTimeout(next); clearTimeout(soon); soon = null; clearInterval(glide);
+        if (ctl) { ctl.abort(); ctl = null; }
+        if (want) {
+            if (!layer) {
+                src = new ol.source.Vector();
+                src.setAttributions('Planes: <a href="https://adsb.fi" target="_blank" rel="noreferrer">adsb.fi</a>');
+                layer = new ol.layer.Vector({ name: 'tallyNet', source: src, zIndex: 90, renderOrder: null, renderBuffer: 60 });
+                OLMap.addLayer(layer);
+                OLMap.on('moveend', moved);
+                OLMap.on('postrender', function () { if (tallyNetOn && picked) cardShow(); });
+            }
+            layer.setVisible(true); heard = 0; state = ''; rest = 0;
+            glide = setInterval(tick, 1000);
+            ask();
+        } else {
+            planes = {}; box = null; total = 0; picked = null; open = false; state = ''; onMap = inView = 0; looks = {}; sprites = {};
+            if (layer) { src.clear(); layer.setVisible(false); }
+            card.style.display = 'none';
+        }
+        tellChip();
+    }
+    function start() {
+        btn = el('tally_net_btn'); chip = el('tally_tb_net');
+        const map = el('map_container');
+        if (!btn || !chip || !map) return;
+        card = document.createElement('div'); card.id = 'tally_net_card';
+        const tile = function (k, n, more) { return '<div class="tt_tile' + (more ? ' tn_more ' + more : '') + '"><span class="tt_k">' + k + '</span><span class="tt_v" data-n="' + n + '"></span></div>'; };
+        card.innerHTML = '<div class="tn_head"><span class="tn_cs" data-n="cs"></span><span class="tn_tag">NETWORK</span></div>' +
+            '<div class="tn_line tn_op"><i>FLIGHT OP</i> <span data-n="op"></span></div><div class="tn_line"><i>HEARD BY</i> adsb.fi, not your antenna</div>' +
+            '<div class="tn_grid">' + tile('TYPE', 'type') + tile('ALT', 'alt') + tile('REG', 'reg', 'one') + tile('SPD', 'spd', 'one') + tile('AIRCRAFT', 'name', 'wide') + '</div>' +
+            '<a class="tn_more" target="_blank" rel="noreferrer">SEE ON FLIGHTAWARE</a><button type="button">MORE &#x203A;</button>';
+        map.appendChild(card);
+        card.querySelector('button').addEventListener('click', function (e) { e.stopPropagation(); open = true; cardShow(); });
+        btn.addEventListener('click', function () { turn(!tallyNetOn); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') tallyNetShut(); });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();

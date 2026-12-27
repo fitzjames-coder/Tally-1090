@@ -1347,3 +1347,35 @@ body.tally_santa_on #tally_overhead { display: none !important; }
 .ts_next div span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ts_next div:first-child { color: #F09A1F; }
 @media (orientation: portrait) and (max-width: 900px) { #tally_santa_panel { top: calc(84px * var(--SCALE)); } }
+
+/* TALLY 1090 build 11: network view - dashed edges mean "heard by adsb.fi, not by your antenna" */
+#tally_tb_net { background: none; border: 1px dashed rgba(245, 232, 216, 0.7); padding: 2px 7px; }
+@container (max-width: 440px) {
+  /* four figures: the aircraft chip goes short so the bar keeps two rows */
+  #tally_topbar .tally_tb_chip:has(+ .long) .tb_keep { display: none; }
+  #tally_topbar .tally_tb_chip:has(+ .long) .tb_s { display: inline; }
+}
+#tally_net_card { display: none; position: absolute; left: 0; top: 0; z-index: 2; box-sizing: border-box; width: calc(200px * var(--SCALE)); overflow: hidden;
+  background: #0D2049; color: #F5E8D8; border: 1.5px dashed rgba(245, 232, 216, 0.75); border-radius: 10px; -webkit-tap-highlight-color: transparent; }
+#tally_net_card .tn_head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: calc(8px * var(--SCALE)) calc(9px * var(--SCALE)) calc(4px * var(--SCALE)); border-left: 3px solid var(--tally-cat, #8FA0C4); }
+#tally_net_card .tn_cs { font-size: calc(19px * var(--SCALE)); font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
+#tally_net_card .tn_tag { font: 700 calc(10px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em;
+  padding: 4px 5px; border-radius: 4px; border: 1px dashed rgba(245, 232, 216, 0.75); }
+#tally_net_card .tn_line { padding: 0 calc(12px * var(--SCALE)) calc(5px * var(--SCALE)); font-size: calc(11px * var(--SCALE)); line-height: 1.3; }
+#tally_net_card .tn_line i { font-style: normal; letter-spacing: 0.1em; font-size: 0.88em; color: #F09A1F; }
+#tally_net_card .tn_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: rgba(240, 154, 31, 0.18); border-top: 1px solid rgba(240, 154, 31, 0.35); }
+#tally_net_card .tt_tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; background: #0D2049; padding: calc(6px * var(--SCALE)) calc(10px * var(--SCALE)); }
+#tally_net_card .tt_tile.wide { grid-column: 1 / -1; }
+#tally_net_card .tt_k { font: 600 calc(9px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.16em; color: rgba(240, 154, 31, 0.9); }
+#tally_net_card .tt_v { font: 500 calc(13px * var(--SCALE))/1.15 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tally_net_card button, #tally_net_card a { display: block; width: 100%; box-sizing: border-box; margin: 0; border: 0; border-top: 1px solid rgba(240, 154, 31, 0.35);
+  padding: calc(11px * var(--SCALE)) 0; text-align: center; text-decoration: none; cursor: pointer;
+  font: 600 calc(12px * var(--SCALE))/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.1em; }
+#tally_net_card button { background: rgba(240, 154, 31, 0.12); color: #F09A1F; letter-spacing: 0.16em; }
+#tally_net_card a { background: #F09A1F; color: #0D2049; }
+#tally_net_card:not(.open) .tn_more, #tally_net_card.open button { display: none; }
+
+/* build 11: the round close button keeps clear of the category tag when a plane has no photo */
+#selected_infoblock #photo_container { min-height: calc(36px * var(--SCALE)); }
+#selected_infoblock #photo_container.hidden ~ .highlightedTitle > div:first-child { padding-right: calc(40px * var(--SCALE)); }

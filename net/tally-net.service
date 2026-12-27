@@ -1,0 +1,23 @@
+[Unit]
+Description=TALLY 1090 network view helper (adsb.fi planes for the N button)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/share/tally-1090/net/tally_net.py
+DynamicUser=yes
+Restart=on-failure
+RestartSec=30
+Nice=10
+MemoryMax=300M
+CPUQuota=50%
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

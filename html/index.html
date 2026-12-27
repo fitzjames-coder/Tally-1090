@@ -738,6 +738,7 @@
           <img class="tally_tb_logo" src="images/tally-1090-logo.png" alt="TALLY 1090">
           <span id="tally_tb_live" class="tally_tb_live" title="Live data"></span>
           <span class="tally_tb_chip"><b id="tally_tb_ac">0</b><span class="tb_w tb_keep">aircraft</span><span class="tb_s">AC</span></span>
+          <span id="tally_tb_net" class="tally_tb_chip" style="display: none"><b></b><span>network</span></span>
           <span class="tally_tb_cats">
             <span class="tally_tb_cat" style="--k:#F5E8D8" title="airliners"><span class="tb_s">ALN</span><b id="tally_tb_airliner">0</b><span class="tb_w" data-one="airliner">airliners</span></span>
             <span class="tally_tb_cat" style="--k:#5E8F6B" title="GA"><span class="tb_s">GA</span><b id="tally_tb_ga">0</b><span class="tb_w">GA</span></span>
@@ -818,6 +819,8 @@
             <div id="tally_pin_clear" title="Clear my spot" class="button inActiveButton" style="display: none"><span class="buttonText">&#x2715;</span></div>
             <!-- TALLY 1090 10: Santa's sleigh, only there while he flies (24 and 25 December) -->
             <div id="tally_santa_btn" title="Follow Santa" class="button inActiveButton" style="display: none"><img src="images/tally-santa-btn.png" alt="Santa"></div>
+            <!-- TALLY 1090 11: network view, planes other antennas hear (adsb.fi), off until you tap it -->
+            <div id="tally_net_btn" title="Network view: planes from adsb.fi" role="button" aria-pressed="false" class="button inActiveButton"><span class="buttonText">N</span></div>
             <div id="L" title="Toggle (L)abels" class="button inActiveButton" onclick="toggleLabels();"><span class="buttonText">L</span></div>
             <div id="O" title="Toggle Label Extensi(O)ns" class="button inActiveButton" onclick="toggleExtendedLabels();"><span class="buttonText">O</span></div>
             <div id="K" title="Toggle Trac(K) Labels" class="button inActiveButton" onclick="toggleTrackLabels();"><span class="buttonText">K</span></div>
