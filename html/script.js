@@ -10829,7 +10829,7 @@ var tallyNetShut = function () { };
     const PORT = 8789, MOST = 1500, WORLD = 2 * 20037508.342789244, DIM = 0.62;
     const NM = 1852 / 111120; // one nautical mile in degrees of latitude
     let btn, chip, card, layer = null, src = null, at = null, planes = {}, total = 0, box = null, full = true, ground = false;
-    let next = null, glide = null, soon = null, ctl = null, asked = null, rest = 0, moveAt = 0, heard = 0, state = '', picked = null, open = false, looks = {}, onMap = 0;
+    let next = null, glide = null, soon = null, ctl = null, asked = null, rest = 0, moveAt = 0, drawAt = 0, drawn = '', heard = 0, state = '', picked = null, open = false, looks = {}, sprites = {}, making = 0, onMap = 0, inView = 0;
 
     const el = function (id) { return document.getElementById(id); };
     function group(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009'); }
@@ -10914,7 +10914,7 @@ var tallyNetShut = function () { };
         for (const r of rows) {
             const hex = String(r[0]);
             if (!/^~?[0-9a-f]{6}$/.test(hex) || !Number.isFinite(r[1]) || !Number.isFinite(r[2])) continue;
-            const p = old[hex] || { icao: hex, f: null, look: '' };
+            const p = old[hex] || { icao: hex, f: null };
             p.lat = r[1]; p.lon = r[2]; p.track = Number.isFinite(r[3]) ? r[3] : null; p.gs = Number.isFinite(r[4]) ? r[4] : null;
             p.altitude = r[5] === 'ground' ? 'ground' : (Number.isFinite(r[5]) ? r[5] : null);
             p.flight = String(r[6] || ''); p.registration = String(r[7] || ''); p.icaoType = String(r[8] || ''); p.category = String(r[9] || '');
@@ -10944,55 +10944,98 @@ var tallyNetShut = function () { };
     function lookOf(p, small) {
         const m = getBaseMarker(p.category, p.icaoType || null, p.typeDescription || null, p.wtc || null, p.icao[0] === '~' ? 'tisb_other' : 'adsb_icao', p.altitude, p.track !== null && p.track < 180);
         const shape = shapes[m[0]] || shapes.unknown;
-        let c = tallyCatColours ? hexToHSL(TALLY_CAT_HEX[tallyClassify(p)] || '#8FA0C4') : altitudeColor(p.altitude);
+        // colour in steps of 1000 ft (500 low down): the eye sees no difference, the browser makes far fewer pictures
+        const a = p.altitude, step = a > 10000 ? 1000 : 500;
+        let c = tallyCatColours ? hexToHSL(TALLY_CAT_HEX[tallyClassify(p)] || '#8FA0C4') : altitudeColor(Number.isFinite(a) ? Math.round(a / step) * step : a);
         if (!tallyCatColours && p.altitude === 'ground') c = [c[0], c[1], c[2] + 15];
-        const rot = shape.noRotate || p.track === null ? 0 : Math.round(p.track / 4) * 4;
+        const turn = small < 0.7 ? 10 : 5;
+        const rot = shape.noRotate || p.track === null ? 0 : Math.round(p.track / turn) * turn;
         const base = m[1] * 0.96, scale = Math.round(iconSize * base * small * 100) / 100;
         const fill = hslToRgb(c), on = p === picked;
-        const key = m[0] + '|' + fill + '|' + rot + '|' + scale + '|' + (on ? 1 : 0);
+        const pic = sprite(shape, m[0], fill, scale, on, outlineWidth * (on ? 1.4 : 0.7) / base);
+        if (!pic) return null; // still being made, there in a moment
+        const key = pic.tallyKey + '|' + rot;
         if (!looks[key]) {
             if (Object.keys(looks).length > 6000) looks = {};
-            looks[key] = new ol.style.Style({ zIndex: on ? 2 : 1, image: new ol.style.Icon({
-                src: svgShapeToURI(shape, fill, on ? '#F09A1F' : OutlineADSBColor, outlineWidth * (on ? 1.4 : 0.7) / base), imgSize: [shape.w, shape.h],
-                scale: scale, opacity: on ? 1 : DIM, rotation: rot * Math.PI / 180, rotateWithView: true }) });
+            looks[key] = new ol.style.Style({ zIndex: on ? 2 : 1, image: new ol.style.Icon({ img: pic, size: [pic.width, pic.height],
+                scale: 1 / pic.tallyDpr, opacity: on ? 1 : DIM, rotation: rot * Math.PI / 180, rotateWithView: true }) });
         }
-        p.look = key;
         return looks[key];
     }
+    // each plane picture is drawn once into a small bitmap; drawing the shapes themselves
+    // 1500 times on every redraw is what made a wide map stutter
+    function sprite(shape, name, fill, scale, on, stroke) {
+        const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+        const key = name + '|' + fill + '|' + scale + '|' + (on ? 1 : 0) + '|' + dpr;
+        const had = sprites[key];
+        if (had) return had.width ? had : null;
+        if (Object.keys(sprites).length > 1500) { sprites = {}; looks = {}; }
+        const mine = sprites, im = new Image();
+        mine[key] = {}; making++;
+        im.onload = function () {
+            const cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.ceil(shape.w * scale * dpr)); cv.height = Math.max(1, Math.ceil(shape.h * scale * dpr));
+            cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+            cv.tallyDpr = dpr; cv.tallyKey = key; mine[key] = cv; made();
+        };
+        im.onerror = made;
+        im.src = svgShapeToURI(shape, fill, on ? '#F09A1F' : OutlineADSBColor, stroke, 1);
+        return null;
+    }
+    function made() { if (!--making && tallyNetOn) draw(); }
     function draw() {
         if (!layer) return;
         const now = Date.now(), z = OLMap.getView().getZoom(), hide = quiet();
-        const small = sizeAt(z, Object.keys(planes).length), feats = [];
+        const small = sizeAt(z, Object.keys(planes).length), feats = [], v = seen(0);
+        let there = 0;
+        drawAt = now; drawn = ways();
+        src.clear(true); // first, so that moving a plane does not wake the map each time
         if (picked && planes[picked.icao] !== picked) picked = null;
         for (const hex in planes) {
             const p = planes[hex];
             if (hide || !wanted(p)) { if (p === picked) picked = null; p.f = null; continue; }
-            const q = ol.proj.fromLonLat(spotOf(p, now));
+            const at = spotOf(p, now), q = ol.proj.fromLonLat(at);
+            if (v && at[1] >= v.s && at[1] <= v.n && Math.abs(norm(at[0] - v.mid)) <= v.half) there++;
             if (!p.f) { p.f = new ol.Feature(new ol.geom.Point(q)); p.f.tallyNet = p; }
             else p.f.getGeometry().setCoordinates(q);
             const s = lookOf(p, small);
-            if (p.f.getStyle() !== s) p.f.setStyle(s);
-            feats.push(p.f);
+            if (s && p.f.getStyle() !== s) p.f.setStyle(s);
+            if (p.f.getStyle()) feats.push(p.f);
         }
-        src.clear(true);
         src.addFeatures(feats);
         onMap = feats.length;
+        inView = there;
         tellChip();
         cardShow();
     }
     function thin() { return !full && !tallyCatFilter && !onlyMilitary; }
+    // the switches that change which planes show, their colour or their size
+    function ways() { return [tallyCatFilter, onlyMilitary, tallyCatColours, iconSize, quiet()].join(); }
+    // every second, but redraw only when planes have moved about a pixel, or when your antenna
+    // now hears one of them; zoomed far out that is every ten seconds
+    function tick() {
+        if (tabHidden) return;
+        const wait = Math.max(1, Math.min(10, OLMap.getView().getResolution() / 400)) * 1000 - 100;
+        if (Date.now() - drawAt >= wait || drawn !== ways() || src.getFeatures().some(function (f) { return own(f.tallyNet.icao); })) draw();
+    }
+    // how many network planes are on your screen; a thinned view knows it to about ten
+    function howMany() {
+        if (!thin() || !onMap) return inView;
+        const n = total * inView / onMap;
+        return n < 100 ? Math.round(n) : Math.round(n / 10) * 10;
+    }
     function tellChip() {
         if (!chip) return;
         chip.style.display = tallyNetOn ? '' : 'none';
         const b = chip.querySelector('b'), w = chip.querySelector('span');
-        const count = state ? '' : box ? group(thin() ? total : onMap) : '';
+        const count = state ? '' : box ? group(howMany()) : '';
         const word = state || (box ? 'network' : 'loading');
         if (b.textContent !== count || w.textContent !== word) {
             b.textContent = count; b.style.display = count ? '' : 'none'; w.textContent = word;
             chip.classList.toggle('long', count.length > 3);
             tallyFitBar();
         }
-        chip.title = state ? 'TALLY STATION or adsb.fi did not answer' : !thin() ? 'Planes only the network hears' : group(onMap) + ' of ' + group(total) + ' shown; zoom in for the rest';
+        chip.title = state ? 'TALLY STATION or adsb.fi did not answer' : !thin() ? 'Planes on your screen that only the network hears' : 'Not all of them are drawn; zoom in for the rest';
     }
 
     // ---- the small card ----
@@ -11067,10 +11110,10 @@ var tallyNetShut = function () { };
                 OLMap.on('postrender', function () { if (tallyNetOn && picked) cardShow(); });
             }
             layer.setVisible(true); heard = 0; state = ''; rest = 0;
-            glide = setInterval(function () { if (!tabHidden) draw(); }, 1000);
+            glide = setInterval(tick, 1000);
             ask();
         } else {
-            planes = {}; box = null; total = 0; picked = null; open = false; state = ''; onMap = 0; looks = {};
+            planes = {}; box = null; total = 0; picked = null; open = false; state = ''; onMap = inView = 0; looks = {}; sprites = {};
             if (layer) { src.clear(); layer.setVisible(false); }
             card.style.display = 'none';
         }
