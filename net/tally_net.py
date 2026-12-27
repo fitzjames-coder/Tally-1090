@@ -15,7 +15,7 @@ import gzip, io, ipaddress, json, math, os, sys, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-PORT = int(os.environ.get("TALLY_NET_PORT", "8788"))
+PORT = int(os.environ.get("TALLY_NET_PORT", "8789"))
 SOURCE = os.environ.get("TALLY_NET_SOURCE", "https://opendata.adsb.fi/api/v2/snapshot")
 GAP = 31.0        # seconds between two questions to adsb.fi (their limit is one every 30)
 STALE = 120.0     # a list older than this is not shown
