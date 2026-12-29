@@ -9822,7 +9822,8 @@ function tallyOverhead() {
     let strip = document.getElementById('tally_overhead');
     if (!strip || typeof g === 'undefined' || !g.planesOrdered) return;
     let room = strip.clientWidth;
-    if (!room) return;
+    // no room for a whole card (a narrow map beside the details panel): no strip, not a card over something else
+    if (room < 150) { for (let c of strip.children) c.style.display = 'none'; return; }
     // fixed order: CLOSEST, FURTHEST, HIGHEST - as many as fit (2 on an upright phone, 3 on wider screens)
     let n = Math.max(1, Math.min(3, Math.floor((room + 6) / 156)));
     let list = [];
@@ -11159,12 +11160,13 @@ function tallyMemOf(p) {
     const f = tallyMem.planes[p.icao], reg = p.registration ? String(p.registration).trim().toUpperCase() : '';
     const s = reg && Object.prototype.hasOwnProperty.call(tallyMem.spotted, reg) ? tallyMem.spotted[reg] : null;
     if (!Array.isArray(f) && !s) return null;
-    const days = Array.isArray(f) ? +f[0] || 0 : 0;
-    // no earlier day: a first visit, but only while the records are from today (the TALLY DECK's can be older)
-    const now = tallyMem.date === tallyMemDay(), last = Array.isArray(f) ? String(f[1] || '') || (now ? '' : tallyMem.date) : '';
+    const days = Array.isArray(f) ? +f[0] || 0 : 0, now = tallyMem.date === tallyMemDay(tallyMem);
+    // records from an earlier day (the TALLY DECK away from home): that day is the last one, and nothing is new
+    const last = !Array.isArray(f) ? '' : !now && f[2] ? tallyMem.date : String(f[1] || '');
     return { days: days, last: last, isNew: days > 0 && !last, spot: Array.isArray(s) ? [String(s[0] || ''), String(s[1] || '')] : null };
 }
-function tallyMemDay() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// today's date where TALLY STATION is, wherever this phone is
+function tallyMemDay(m) { return new Date(Date.now() + m.offset * 1000).toISOString().slice(0, 10); }
 // 2026-10-03 -> 3 OCT, with the year when it is not this year
 function tallyMemDate(d) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || '');
@@ -11201,7 +11203,7 @@ function tallyMemLines(box, p) {
     if (spot) line('SPOTTED', spot, true);
 }
 (function () {
-    let panel, chip, today = null, date = '', since = '', updated = 0, at = 0, busy = false;
+    let panel, chip, today = null, date = '', since = '', offset = 0, updated = 0, at = 0, dayAt = 0, busy = false;
     const el = function (id) { return document.getElementById(id); };
     const num = function (n) { return Number.isFinite(+n) ? String(Math.round(+n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009') : 'n/a'; };
     async function get(now) {
@@ -11217,12 +11219,13 @@ function tallyMemLines(box, p) {
         } finally { clearTimeout(t); }
     }
     function take(j, now) {
-        if (!TALLY_MEM_DECK || !now) tallyMem = { date: String(j.date || ''), planes: j.planes, spotted: j.spotted && typeof j.spotted === 'object' ? j.spotted : {} };
+        if (!TALLY_MEM_DECK || !now) tallyMem = { date: String(j.date || ''), offset: +j.utc_offset || 0, planes: j.planes, spotted: j.spotted && typeof j.spotted === 'object' ? j.spotted : {} };
         since = String(j.since || '');
-        if (j.today && typeof j.today === 'object') { today = j.today; date = String(j.date || ''); updated = +j.updated || 0; }
+        if (j.today && typeof j.today === 'object') { today = j.today; date = String(j.date || ''); offset = +j.utc_offset || 0; updated = +j.updated || 0; }
     }
     // the station page asks once a minute; the TALLY DECK once an hour, or every five minutes until it gets an answer
     async function tick() {
+        if (TALLY_MEM_DECK && open() && !tabHidden && Date.now() >= dayAt) askDay();
         if (busy || tabHidden || Date.now() < at) return;
         busy = true;
         try {
@@ -11240,7 +11243,7 @@ function tallyMemLines(box, p) {
     function row(k, name, v) { return '<div class="td_r"><i>' + k + '</i><b data-t="' + name + '"></b><span data-t="' + v + '"></span></div>'; }
     function draw() {
         const t = today, put = function (k, v) { const e = panel.querySelector('[data-t="' + k + '"]'); if (e && e.textContent !== v) e.textContent = v; };
-        const good = !!t && date === tallyMemDay();
+        const good = !!t && date === tallyMemDay({ offset: offset });
         panel.classList.toggle('empty', !good);
         put('note', good ? '' : t === null ? 'No answer from TALLY STATION.' : 'The new day has not started yet.');
         if (!good) return;
@@ -11264,16 +11267,21 @@ function tallyMemLines(box, p) {
         }
         put('since', since ? 'First visits count from ' + tallyMemDate(since) + '.' : '');
     }
-    async function show(want) {
+    function show(want) {
         panel.style.display = want ? '' : 'none';
         chip.classList.toggle('on', want); chip.setAttribute('aria-expanded', want ? 'true' : 'false');
         if (!want) return;
         place(); draw();
         if (TALLY_MEM_DECK) {
             if (!today) panel.querySelector('[data-t="note"]').textContent = 'Asking TALLY STATION\u2026';
-            try { take(await get(true), true); } catch (e) { today = null; }
-            if (open()) draw();
+            askDay();
         }
+    }
+    // TALLY DECK: the day so far, on opening and once a minute while the panel is open
+    async function askDay() {
+        dayAt = Date.now() + 60e3;
+        try { take(await get(true), true); } catch (e) { if (Date.now() / 1000 - updated > 600) today = null; }
+        if (open()) draw();
     }
     // straight under the top bar, never over the button column
     function place() {
