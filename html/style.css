@@ -1379,3 +1379,44 @@ body.tally_santa_on #tally_overhead { display: none !important; }
 /* build 11: the round close button keeps clear of the category tag when a plane has no photo */
 #selected_infoblock #photo_container { min-height: calc(36px * var(--SCALE)); }
 #selected_infoblock #photo_container.hidden ~ .highlightedTitle > div:first-child { padding-right: calc(40px * var(--SCALE)); }
+
+/* ---- TALLY 1090 build 12 (Feature Six): station memory ---- */
+#tally_overhead { overflow: visible; }
+#tally_overhead .tally_oh_card { position: relative; }
+#tally_overhead .oh_mem { position: absolute; right: -6px; top: -9px; display: flex; align-items: center; gap: 3px; pointer-events: none; }
+#tally_overhead .oh_mem svg { width: 17px; height: 17px; display: block; }
+#tally_overhead .oh_mem b { background: #F09A1F; color: #0D2049; border-radius: 5px; padding: 3px 5px; letter-spacing: 0.06em;
+  font: 700 9.5px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.tally_mem div { font-size: calc(11px * var(--SCALE)); line-height: 1.35; color: #F5E8D8; white-space: nowrap; }
+.tally_mem i { font-style: normal; letter-spacing: 0.12em; font-size: 0.85em; color: rgba(240, 154, 31, 0.85); margin-right: 0.6em; }
+.tally_mem svg { width: 11px; height: 11px; vertical-align: -1px; margin-right: 4px; }
+#tally_hl_mem div { padding: 0 calc(10px * var(--SCALE)) calc(5px * var(--SCALE)); }
+#tally_sel_mem div { padding-top: 3px; }
+#tally_tb_day { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#tally_tb_day.on { box-shadow: 0 0 0 2px #F09A1F; }
+#tally_today { position: absolute; z-index: 5; box-sizing: border-box; overflow-y: auto; background: #0D2049; color: #F5E8D8;
+  border: 1px solid #F09A1F; border-radius: 12px; padding: 4px 13px 10px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45); font-size: 12.5px; line-height: 1.3; }
+#tally_today .td_top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: #F09A1F; }
+#tally_today .td_top button { background: none; border: 0; color: #F09A1F; font-size: 15px; width: 44px; height: 36px; margin-right: -13px; cursor: pointer; }
+#tally_today .td_note:empty, #tally_today.empty .td_body { display: none; }
+#tally_today .td_note { padding: 4px 0 8px; font-size: 13px; }
+#tally_today .td_tiles { display: grid; grid-template-columns: 1.15fr 1fr 1.15fr 0.95fr; }
+#tally_today .td_tiles div { padding: 2px 0 4px 8px; border-left: 1px solid rgba(240, 154, 31, 0.3); }
+#tally_today .td_tiles div:first-child { border-left: 0; padding-left: 0; }
+#tally_today .td_tiles b { display: block; font-size: 18px; font-weight: 600; white-space: nowrap; }
+#tally_today .td_tiles span { font-size: 10.5px; opacity: 0.85; white-space: nowrap; }
+#tally_today .td_bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 9px 0 6px; }
+#tally_today .td_bar i { flex: 0 0 0; }
+#tally_today .td_cats { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 10.5px; margin-bottom: 8px; }
+#tally_today .td_cats span { white-space: nowrap; }
+#tally_today .td_cats b { font-weight: 500; }
+#tally_today .td_cats i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+#tally_today .td_r { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid rgba(240, 154, 31, 0.25); }
+#tally_today .td_r i { font-style: normal; font-size: 10px; letter-spacing: 0.12em; color: #F09A1F; flex: 0 0 70px; }
+#tally_today .td_r b { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tally_today .td_r span { white-space: nowrap; }
+#tally_today .td_h { display: flex; align-items: flex-end; gap: 2px; height: 34px; }
+#tally_today .td_h i { flex: 1; background: #1B3470; border-radius: 1px; }
+#tally_today .td_h i.x { background: #F09A1F; }
+#tally_today .td_ax { display: flex; justify-content: space-between; font-size: 10px; opacity: 0.8; }
+#tally_today .td_since { font-size: 10.5px; opacity: 0.8; padding-top: 6px; }
