@@ -5,8 +5,8 @@ Asks adsb.fi (a network this station feeds) for its aircraft list and hands each
 screen only the planes inside the map it is looking at.
 
 - Asks adsb.fi only while a screen has the N button on, and at most once every 31 seconds.
-- Keeps the list in memory only. Writes no file, reads none of the station's own data, and never
-  talks to readsb, tar1090, lighttpd or any feeder.
+- Keeps the list in memory only. Writes no file, and never talks to readsb, tar1090, lighttpd or
+  any feeder. The only station data it hands out is tally_memory.py's two files, to the TALLY DECK.
 - Answers private and Tailscale addresses only. Takes nothing in but a map box.
 - Standard library only. adsb.fi's data is for personal, non-commercial use and must be credited;
   the map does that.
@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 PORT = int(os.environ.get("TALLY_NET_PORT", "8789"))
 SOURCE = os.environ.get("TALLY_NET_SOURCE", "https://opendata.adsb.fi/api/v2/snapshot")
+MEMORY = os.environ.get("TALLY_OUT", "/run/tally-memory")
 GAP = 31.0        # seconds between two questions to adsb.fi (their limit is one every 30)
 STALE = 120.0     # a list older than this is not shown
 IDLE = 300.0      # nobody asked for this long: let the list go
@@ -175,6 +176,12 @@ class Handler(BaseHTTPRequestHandler):
             u = urlsplit(self.path)
             if u.path == "/status":     # never asks adsb.fi
                 return self.answer(200, {"ok": True, "planes": len(STORE.rows or ()), "last_problem": STORE.why})
+            if u.path == "/memory":     # the station's own records, for the TALLY DECK (tally_memory.py)
+                try:
+                    with open(MEMORY + ("/now.json" if u.query == "now" else "/all.json"), encoding="utf-8") as f:
+                        return self.answer(200, json.load(f))
+                except (OSError, ValueError):
+                    return self.answer(503, {"error": "no station memory"})
             if u.path != "/planes":
                 return self.answer(404, {"error": "unknown address"})
             q = parse_qs(u.query)

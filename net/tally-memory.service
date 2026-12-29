@@ -1,0 +1,24 @@
+[Unit]
+Description=TALLY 1090 station memory (heard before, spotted, today panel)
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/share/tally-1090/net/tally_memory.py
+User=fitz-james
+RuntimeDirectory=tally-memory
+RuntimeDirectoryMode=0755
+Restart=on-failure
+RestartSec=30
+Nice=10
+CPUQuota=50%
+MemoryMax=200M
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

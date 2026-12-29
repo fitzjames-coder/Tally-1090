@@ -3629,6 +3629,7 @@ function refreshSelected() {
     // TALLY 1090 4b: FLIGHT OP line under the callsign, hidden when there is no airline code
     // tap the line to see the raw source (amber); a newly selected plane starts on the converted name
     let tallyOp = tallyFlightOp(selected);
+    tallyMemLines(document.getElementById('tally_sel_mem'), selected);
     let tallyOpRow = document.getElementById('tally_sel_op_row');
     if (tallyOpRow) {
         if (tallyOpRow.dataset.hex !== selected.icao) {
@@ -4149,6 +4150,7 @@ function refreshHighlighted() {
     jQuery('#highlighted_airline').text(tallyFlightOp(highlighted) || 'n/a');
 
     jQuery('#highlighted_speed').text(format_speed_long(highlighted.gs, DisplayUnits));
+    tallyMemLines(document.getElementById('tally_hl_mem'), highlighted);
     // TALLY 1090: the flight operator line only shows when there is a name
     let tallyAirline = document.getElementById('highlighted_airline');
     if (tallyAirline) tallyAirline.parentElement.style.display = (tallyAirline.textContent.trim() === 'n/a') ? 'none' : '';
@@ -9820,7 +9822,8 @@ function tallyOverhead() {
     let strip = document.getElementById('tally_overhead');
     if (!strip || typeof g === 'undefined' || !g.planesOrdered) return;
     let room = strip.clientWidth;
-    if (!room) return;
+    // no room for a whole card (a narrow map beside the details panel): no strip, not a card over something else
+    if (room < 150) { for (let c of strip.children) c.style.display = 'none'; return; }
     // fixed order: CLOSEST, FURTHEST, HIGHEST - as many as fit (2 on an upright phone, 3 on wider screens)
     let n = Math.max(1, Math.min(3, Math.floor((room + 6) / 156)));
     let list = [];
@@ -9856,6 +9859,7 @@ function tallyOverhead() {
         c.style.display = '';
         c.dataset.hex = p.icao;
         c.classList.toggle('sel', !!p.selected);
+        tallyMemCard(c, p);
         c.style.setProperty('--k', (typeof TALLY_CAT_HEX !== 'undefined' && TALLY_CAT_HEX[tallyClassify(p)]) || '#8FA0C4');
         // the card's top line is the registration (as TALLY Spotter), never the callsign or the hex;
         // no known registration = no top line
@@ -10825,6 +10829,7 @@ var tallySantaHit = function () { return false; };
 var tallyNetOn = false;
 var tallyNetHit = function () { return false; };
 var tallyNetShut = function () { };
+var tallyNetAddress = null;
 (function () {
     const PORT = 8789, SAFE = 8790, MOST = 1500, WORLD = 2 * 20037508.342789244, DIM = 0.62;
     const NM = 1852 / 111120; // one nautical mile in degrees of latitude
@@ -10847,6 +10852,8 @@ var tallyNetShut = function () { };
         else at = 'http://' + h + ':' + PORT;
         return at;
     }
+
+    tallyNetAddress = address;
 
     // ---- the map box on screen, a little wider so planes are there when you drag ----
     function norm(lon) { return ((lon + 180) % 360 + 360) % 360 - 180; }
@@ -11134,6 +11141,179 @@ var tallyNetShut = function () { };
         card.querySelector('button').addEventListener('click', function (e) { e.stopPropagation(); open = true; cardShow(); });
         btn.addEventListener('click', function () { turn(!tallyNetOn); });
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') tallyNetShut(); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+})();
+
+// TALLY 1090 build 12 (Feature Six): what TALLY STATION's own records know. A small program there
+// (net/tally_memory.py) leaves station/now.json for this page once a minute; the TALLY DECK asks for
+// the same facts about every plane through the network helper. Shows NEW and the spotted star on
+// the strip cards, HEARD and SPOTTED on the plane cards, and the today panel behind the aircraft
+// count. With no answer nothing shows and the page works as before. Never loads art-data.json.
+var tallyMem = null;
+const TALLY_MEM_DECK = ['localhost', '127.0.0.1', '[::1]'].indexOf(location.hostname) >= 0;
+const TALLY_STAR = '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#FBAD19" d="M50 0 57 36 78 22 64 43 100 50 64 57 78 78 57 64 50 100 43 64 22 78 36 57 0 50 36 43 22 22 43 36Z"/></svg>';
+// {days, last, isNew, spot: [last date, airport]} or null when the records say nothing yet
+function tallyMemOf(p) {
+    if (!tallyMem || !p || !p.icao) return null;
+    const f = tallyMem.planes[p.icao], reg = p.registration ? String(p.registration).trim().toUpperCase() : '';
+    const s = reg && Object.prototype.hasOwnProperty.call(tallyMem.spotted, reg) ? tallyMem.spotted[reg] : null;
+    if (!Array.isArray(f) && !s) return null;
+    const days = Array.isArray(f) ? +f[0] || 0 : 0, now = tallyMem.date === tallyMemDay(tallyMem);
+    // records from an earlier day (the TALLY DECK away from home): that day is the last one, and nothing is new
+    const last = !Array.isArray(f) ? '' : !now && f[2] ? tallyMem.date : String(f[1] || '');
+    return { days: days, last: last, isNew: days > 0 && !last, spot: Array.isArray(s) ? [String(s[0] || ''), String(s[1] || '')] : null };
+}
+// today's date where TALLY STATION is, wherever this phone is
+function tallyMemDay(m) { return new Date(Date.now() + m.offset * 1000).toISOString().slice(0, 10); }
+// 2026-10-03 -> 3 OCT, with the year when it is not this year
+function tallyMemDate(d) {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || '');
+    if (!m) return '';
+    return +m[3] + ' ' + ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][m[2] - 1] + (+m[1] === new Date().getFullYear() ? '' : ' ' + m[1]);
+}
+// strip card: star and NEW on its top right corner
+function tallyMemCard(card, p) {
+    const f = tallyMemOf(p), want = (f && f.spot ? 's' : '') + (f && f.isNew ? 'n' : '');
+    if ((card.dataset.mem || '') === want) return;
+    card.dataset.mem = want;
+    let e = card.querySelector('.oh_mem');
+    if (!e) { e = document.createElement('span'); e.className = 'oh_mem'; card.appendChild(e); }
+    e.innerHTML = (f && f.isNew ? '<b>NEW</b>' : '') + (f && f.spot ? TALLY_STAR : '');
+}
+// plane cards: HEARD on 14 days, last 22 DEC / SPOTTED 3 OCT, FRA
+function tallyMemLines(box, p) {
+    if (!box) return;
+    const f = tallyMemOf(p);
+    let heard = '', spot = '';
+    if (f && f.days) heard = f.isNew ? 'first visit' : 'on ' + f.days + (f.days === 1 ? ' day' : ' days') + ', last ' + tallyMemDate(f.last);
+    if (f && f.spot) spot = [tallyMemDate(f.spot[0]), f.spot[1]].filter(Boolean).join(', ') || 'yes';
+    const sig = heard + '|' + spot;
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    box.textContent = '';
+    const line = function (k, v, star) {
+        const d = document.createElement('div'), i = document.createElement('i');
+        i.textContent = k; d.appendChild(i);
+        if (star) d.insertAdjacentHTML('beforeend', TALLY_STAR);
+        d.appendChild(document.createTextNode(v)); box.appendChild(d);
+    };
+    if (heard) line(TALLY_MEM_DECK ? 'AT HOME' : 'HEARD', heard, false);
+    if (spot) line('SPOTTED', spot, true);
+}
+(function () {
+    let panel, chip, today = null, date = '', since = '', offset = 0, updated = 0, at = 0, dayAt = 0, busy = false;
+    const el = function (id) { return document.getElementById(id); };
+    const num = function (n) { return Number.isFinite(+n) ? String(Math.round(+n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009') : 'n/a'; };
+    async function get(now) {
+        const kill = new AbortController(), t = setTimeout(function () { kill.abort(); }, 30000);
+        try {
+            const u = TALLY_MEM_DECK ? await tallyNetAddress(kill.signal) + '/memory' + (now ? '?now' : '') : 'station/now.json';
+            const r = await fetch(u, { cache: 'no-store', signal: kill.signal, credentials: TALLY_MEM_DECK ? 'omit' : 'same-origin' });
+            if (!r.ok) throw new Error('status ' + r.status);
+            const j = await r.json();
+            if (j.v !== 1 || !j.planes || typeof j.planes !== 'object') throw new Error('unknown answer');
+            if ((now || !TALLY_MEM_DECK) && Date.now() / 1000 - (+j.updated || 0) > 900) throw new Error('records stopped');
+            return j;
+        } finally { clearTimeout(t); }
+    }
+    function take(j, now) {
+        if (!TALLY_MEM_DECK || !now) tallyMem = { date: String(j.date || ''), offset: +j.utc_offset || 0, planes: j.planes, spotted: j.spotted && typeof j.spotted === 'object' ? j.spotted : {} };
+        since = String(j.since || '');
+        if (j.today && typeof j.today === 'object') { today = j.today; date = String(j.date || ''); offset = +j.utc_offset || 0; updated = +j.updated || 0; }
+    }
+    // the station page asks once a minute; the TALLY DECK once an hour, or every five minutes until it gets an answer
+    async function tick() {
+        if (TALLY_MEM_DECK && open() && !tabHidden && Date.now() >= dayAt) askDay();
+        if (busy || tabHidden || Date.now() < at) return;
+        busy = true;
+        try {
+            take(await get(false), false);
+            at = Date.now() + (TALLY_MEM_DECK ? 3600e3 : 60e3);
+        } catch (e) {
+            at = Date.now() + (TALLY_MEM_DECK ? 300e3 : 60e3);
+            // records older than ten minutes are not shown as today's
+            if (!TALLY_MEM_DECK && Date.now() / 1000 - updated > 600) { tallyMem = null; today = null; }
+        }
+        busy = false;
+        if (open()) draw();
+    }
+    function open() { return !!panel && panel.style.display !== 'none'; }
+    function row(k, name, v) { return '<div class="td_r"><i>' + k + '</i><b data-t="' + name + '"></b><span data-t="' + v + '"></span></div>'; }
+    function draw() {
+        const t = today, put = function (k, v) { const e = panel.querySelector('[data-t="' + k + '"]'); if (e && e.textContent !== v) e.textContent = v; };
+        const good = !!t && date === tallyMemDay({ offset: offset });
+        panel.classList.toggle('empty', !good);
+        put('note', good ? '' : t === null ? 'No answer from TALLY STATION.' : 'The new day has not started yet.');
+        if (!good) return;
+        put('ac', num(t.aircraft)); put('new', num(t.new)); put('back', num(t.back)); put('spot', num(t.spotted));
+        const cats = Array.isArray(t.cats) ? t.cats : [];
+        panel.querySelectorAll('.td_bar i').forEach(function (e, i) { e.style.flexGrow = +cats[i] || 0; });
+        panel.querySelectorAll('.td_cats b').forEach(function (e, i) { e.textContent = num(cats[i]); });
+        for (const k of ['furthest', 'highest', 'lowest']) {
+            const x = Array.isArray(t[k]) ? t[k] : null;
+            panel.querySelector('.td_' + k).style.display = x ? '' : 'none';
+            if (!x) continue;
+            put(k + '_n', String(x[0]) + (x[2] ? ' \u00B7 ' + x[2] : ''));
+            put(k + '_v', k === 'furthest' ? format_distance_long(+x[1] * 1000, DisplayUnits) : tallyClean(format_altitude_long(+x[1], 0, DisplayUnits)));
+        }
+        const h = Array.isArray(t.hours) ? t.hours.map(Number) : [], top = Math.max(0, ...h.filter(Number.isFinite)), i = h.indexOf(top);
+        panel.querySelector('.td_hours').style.display = top > 0 ? '' : 'none';
+        if (top > 0) {
+            const hh = function (n) { return String(n).padStart(2, '0') + '00'; };
+            put('busy', hh(i) + ' to ' + hh(i + 1));
+            panel.querySelectorAll('.td_h i').forEach(function (e, n) { e.style.height = Math.max(3, (h[n] || 0) / top * 100) + '%'; e.classList.toggle('x', n === i); });
+        }
+        put('since', since ? 'First visits count from ' + tallyMemDate(since) + '.' : '');
+    }
+    function show(want) {
+        panel.style.display = want ? '' : 'none';
+        chip.classList.toggle('on', want); chip.setAttribute('aria-expanded', want ? 'true' : 'false');
+        if (!want) return;
+        place(); draw();
+        if (TALLY_MEM_DECK) {
+            if (!today) panel.querySelector('[data-t="note"]').textContent = 'Asking TALLY STATION\u2026';
+            askDay();
+        }
+    }
+    // TALLY DECK: the day so far, on opening and once a minute while the panel is open
+    async function askDay() {
+        dayAt = Date.now() + 60e3;
+        try { take(await get(true), true); } catch (e) { if (Date.now() / 1000 - updated > 600) today = null; }
+        if (open()) draw();
+    }
+    // straight under the top bar, never over the button column
+    function place() {
+        const bar = el('tally_topbar').getBoundingClientRect(), map = el('map_container').getBoundingClientRect(), side = el('header_side').getBoundingClientRect();
+        const left = Math.max(8, bar.left - map.left), room = side.left - map.left - left - 8, top = bar.bottom - map.top + 6;
+        panel.style.left = left + 'px'; panel.style.top = top + 'px';
+        panel.style.width = Math.max(220, Math.min(340, room)) + 'px';
+        panel.style.maxHeight = Math.max(140, map.height - top - 10) + 'px';
+    }
+    function start() {
+        const ac = el('tally_tb_ac'), map = el('map_container');
+        if (!ac || !map) return;
+        chip = ac.closest('.tally_tb_chip'); chip.id = 'tally_tb_day'; chip.setAttribute('role', 'button'); chip.title = 'Today at TALLY STATION';
+        panel = document.createElement('div'); panel.id = 'tally_today'; panel.style.display = 'none';
+        const cats = [['#F5E8D8', 'airliners'], ['#5E8F6B', 'GA'], ['#F09A1F', 'helicopters'], ['#005281', 'cargo'], ['#D24649', 'military'], ['#8FA0C4', 'unresolved']];
+        const tile = function (k, v) { return '<div><b data-t="' + k + '"></b><span>' + v + '</span></div>'; };
+        panel.innerHTML = '<div class="td_top"><span>TODAY \u00B7 TALLY STATION</span><button type="button" aria-label="Close today panel">\u2715</button></div><div class="td_note" data-t="note"></div>' +
+            '<div class="td_body"><div class="td_tiles">' + tile('ac', 'aircraft') + tile('new', 'first visits') + tile('back', 'back again') + tile('spot', 'spotted') + '</div>' +
+            '<div class="td_bar">' + cats.map(function (c) { return '<i style="background:' + c[0] + '"></i>'; }).join('') + '</div>' +
+            '<div class="td_cats">' + cats.map(function (c) { return '<span><i style="background:' + c[0] + '"></i>' + c[1] + ' <b></b></span>'; }).join('') + '</div>' +
+            ['furthest', 'highest', 'lowest'].map(function (k) { return row(k.toUpperCase(), k + '_n', k + '_v').replace('td_r', 'td_r td_' + k); }).join('') +
+            '<div class="td_hours">' + row('BUSIEST', 'busy', 'busy2') + '<div class="td_h">' + '<i></i>'.repeat(24) + '</div><div class="td_ax"><span>0000</span><span>1200</span><span>2400</span></div></div>' +
+            '<div class="td_since" data-t="since"></div></div>';
+        map.appendChild(panel);
+        chip.addEventListener('click', function () { show(!open()); });
+        panel.querySelector('button').addEventListener('click', function () { show(false); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && open()) show(false); });
+        // the bar changes shape with the window, the list and the counts: the panel stays right under it
+        if (window.ResizeObserver) { const ro = new ResizeObserver(function () { if (open()) place(); }); ro.observe(el('tally_topbar')); ro.observe(map); }
+        else window.addEventListener('resize', function () { if (open()) setTimeout(place, 60); });
+        el('tally_tb_hide').addEventListener('click', function () { show(false); });
+        setInterval(tick, 2000); tick();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
